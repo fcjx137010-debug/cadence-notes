@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cadence · 个人主导力修习与成长手账</title>
+  <!-- PWA 清单与移动端独立 App 元信息 -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" id="meta-theme-color-light" content="#FBF9F5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" id="meta-theme-color-dark" content="#131317" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Cadence">
+  <!-- 低调中性 SVG 图标，兼顾公共场合隐私感 -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316161B'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23C8A377' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%239D2A3B'/%3E%3C/svg%3E">
+  <!-- MANDATORY: 声明双主题支持并防止首次加载闪烁 (FOUC) -->
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      var savedScheme = localStorage.getItem("color-scheme");
+      document.querySelector('meta[name="color-scheme"]').content = savedScheme ? savedScheme : "light dark";
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- 本地 PIN 码私密锁屏层（仅在用户主动开启 PIN 保护时显示） -->
+  <div id="pin-lock-overlay" class="pin-overlay" hidden>
+    <div class="pin-card">
+      <div class="pin-head">
+        <span class="tag-gold">PRIVATE SANCTUARY</span>
+        <button type="button" id="pin-to-discreet-btn" class="btn-ghost btn-sm">切换伪装</button>
+      </div>
+      <div class="pin-mark" aria-hidden="true">◈</div>
+      <h1 class="pin-title">CADENCE 手账已锁定</h1>
+      <p class="pin-sub">请输入你设置的本地私密 PIN 码以解锁个人记录</p>
+      <form id="pin-unlock-form" class="pin-form" novalidate>
+        <label for="pin-unlock-input" class="visually-hidden">输入解锁 PIN 码</label>
+        <input
+          type="password"
+          id="pin-unlock-input"
+          class="pin-input"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="6"
+          placeholder="••••"
+          required
+        >
+        <p id="pin-unlock-error" class="pin-error" role="alert" hidden>PIN 码不正确，请重试。</p>
+        <button type="submit" class="btn-primary pin-submit-btn">解锁手账</button>
+      </form>
+      <p class="discreet-hint">完全本地离线校验，PIN 码不上传任何网络。</p>
+    </div>
+  </div>
+
+  <!-- 隐私伪装模式覆盖层（默认隐藏，点击隐蔽按钮或双击 Esc 触发） -->
+  <div id="discreet-overlay" class="discreet-overlay" hidden>
+    <div class="discreet-card">
+      <div class="discreet-head">
+        <span class="discreet-badge">FOCUS TIMER</span>
+        <button type="button" id="exit-discreet-btn" class="btn-ghost btn-sm">返回工作区</button>
+      </div>
+      <h2 class="discreet-title">深度专注阅读笔记</h2>
+      <p class="discreet-sub">保持节奏，每次专注 25 分钟，完成后休息 5 分钟。</p>
+      <div class="pomo-display" id="pomo-display" aria-live="polite">25:00</div>
+      <div class="pomo-actions">
+        <button type="button" id="pomo-toggle-btn" class="btn-primary">开始专注</button>
+        <button type="button" id="pomo-reset-btn" class="btn-outline">重置</button>
+      </div>
+      <div class="discreet-notes">
+        <label for="discreet-scratchpad" class="field-label">临时速记便签</label>
+        <textarea id="discreet-scratchpad" rows="4" placeholder="记录此刻的阅读要点或待办事项…"></textarea>
+      </div>
+      <p class="discreet-hint">提示：再次双击 Esc 键或点击右上角“返回工作区”即可恢复手账。</p>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- 手机端专属吸顶应用栏（桌面端自动隐藏，兼顾安全区与单手隐私快切） -->
+    <header class="mobile-topbar" aria-label="移动端顶部工具栏">
+      <div class="mobile-topbar-left">
+        <button type="button" class="mobile-brand-btn" data-jump="overview" aria-label="返回个人总览">
+          <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
+            <circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.45"/>
+            <circle cx="16" cy="16" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+            <circle cx="16" cy="16" r="2.3" fill="var(--brand-burgundy)"/>
+          </svg>
+          <span class="mobile-brand-title">CADENCE</span>
+        </button>
+        <button type="button" id="mobile-cb-chip" class="mobile-tz-chip" data-jump="crossborder" aria-label="查看中叙双时区与跨国工具">
+          <span id="mobile-cb-time">叙 --:--</span>
+        </button>
+      </div>
+      <div class="mobile-topbar-actions">
+        <button type="button" id="mobile-search-btn" class="mobile-icon-btn" aria-label="全局快速搜索">
+          <span aria-hidden="true">⌕</span>
+        </button>
+        <button type="button" id="mobile-sos-btn" class="mobile-icon-btn is-sos" aria-label="打开安全词与安抚速查">
+          <span aria-hidden="true">✚</span>
+        </button>
+        <button type="button" id="mobile-discreet-btn" class="mobile-icon-btn" aria-label="一键进入隐私伪装模式">
+          <span aria-hidden="true">◒</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 侧边/顶部精简导航栏 -->
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28">
+            <circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.45"/>
+            <circle cx="16" cy="16" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <circle cx="16" cy="16" r="2.2" fill="var(--brand-burgundy)"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">CADENCE</span>
+          <span class="brand-sub">主导力个人修习手账</span>
+        </div>
+      </div>
+
+      <!-- 双版本一键切换：纯线上（异国/异地） vs 全场景（含线下） -->
+      <div class="mode-switcher" id="edition-switcher" role="group" aria-label="选择内容版本">
+        <button type="button" class="mode-btn is-active" data-edition="online" aria-pressed="true">
+          纯线上 · 异国
+        </button>
+        <button type="button" class="mode-btn" data-edition="full" aria-pressed="false">
+          全场景 · 含线下
+        </button>
+      </div>
+
+      <!-- 全局快速检索入口 -->
+      <button type="button" id="open-search-btn" class="search-trigger" aria-label="全局快速搜索，快捷键 Ctrl+K">
+        <span class="search-trigger-icon" aria-hidden="true">⌕</span>
+        <span>搜索指南、话术或日志…</span>
+        <kbd class="kbd-hint">Ctrl K</kbd>
+      </button>
+
+      <nav class="nav-list" id="main-nav">
+        <button type="button" class="nav-item is-active" data-view="overview" aria-current="page">
+          <span class="nav-icon" aria-hidden="true">◈</span>
+          <span>个人总览</span>
+        </button>
+        <button type="button" class="nav-item" data-view="guide">
+          <span class="nav-icon" aria-hidden="true">§</span>
+          <span>指南与术语</span>
+          <span class="nav-pill" id="nav-guide-pill">0/24</span>
+        </button>
+        <button type="button" class="nav-item" data-view="habits">
+          <span class="nav-icon" aria-hidden="true">✦</span>
+          <span>每日修行</span>
+          <span class="nav-pill" id="nav-habits-pill">0/6</span>
+        </button>
+        <button type="button" class="nav-item" data-view="boundaries">
+          <span class="nav-icon" aria-hidden="true">❖</span>
+          <span>边界与画像</span>
+        </button>
+        <button type="button" class="nav-item" data-view="journal">
+          <span class="nav-icon" aria-hidden="true">✎</span>
+          <span>复盘日志</span>
+          <span class="nav-pill" id="nav-journal-pill">0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="toolkit">
+          <span class="nav-icon" aria-hidden="true">⌖</span>
+          <span>演练与自评</span>
+          <span class="nav-pill" id="nav-sim-pill">0/6</span>
+        </button>
+        <button type="button" class="nav-item" data-view="exam">
+          <span class="nav-icon" aria-hidden="true">♛</span>
+          <span>段位考试</span>
+          <span class="nav-pill" id="nav-exam-pill">未定级</span>
+        </button>
+        <button type="button" class="nav-item" data-view="crossborder">
+          <span class="nav-icon" aria-hidden="true">✈</span>
+          <span>跨国工具</span>
+          <span class="nav-pill" id="nav-cb-pill">叙 --:--</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" id="open-sos-btn" class="sidebar-action action-sos">
+          <span>安全词与安抚速查</span>
+        </button>
+        <div class="sidebar-utils">
+          <button type="button" id="enter-discreet-btn" class="btn-ghost btn-sm" title="快捷键：双击 Esc">
+            隐私伪装
+          </button>
+          <button type="button" id="open-settings-btn" class="btn-ghost btn-sm">
+            设置与备份
+          </button>
+        </div>
+        <button type="button" id="lock-now-btn" class="btn-ghost btn-sm lock-now-btn" hidden>
+          立即锁定手账
+        </button>
+        <p class="local-badge">纯本地存储 · 支持一键备份</p>
+      </div>
+    </aside>
+
+    <!-- 主内容区域 -->
+    <main class="main-content" id="main-content">
+      <!-- 1. 个人总览仪表盘 -->
+      <section class="view is-active" id="view-overview" aria-labelledby="overview-heading">
+        <header class="view-header">
+          <div>
+            <p class="eyebrow" id="overview-eyebrow">PERSONAL SANCTUARY · 纯线上跨国版</p>
+            <h1 id="overview-heading" class="view-title">以清晰引领，以温柔承托</h1>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="quick-exam-btn" class="btn-outline" data-jump="exam">段位认证考</button>
+            <button type="button" id="quick-sim-btn" class="btn-outline" data-jump="toolkit-sim">模拟实战演练</button>
+            <button type="button" id="quick-new-journal-btn" class="btn-primary">+ 记一条复盘</button>
+          </div>
+        </header>
+
+        <!-- 中叙双时区实时状态速览条 -->
+        <section id="overview-dual-clock-bar" class="card dual-clock-strip" aria-label="中叙双时区实时状态">
+          <div class="dual-clock-times">
+            <div class="clock-chip">
+              <span class="clock-loc" id="ov-host-loc">中国</span>
+              <strong class="clock-val" id="ov-host-time">--:--</strong>
+            </div>
+            <span class="clock-diff-pill" id="ov-tz-diff">时差 -5h</span>
+            <div class="clock-chip is-partner">
+              <span class="clock-loc" id="ov-partner-loc">叙利亚</span>
+              <strong class="clock-val" id="ov-partner-time">--:--</strong>
+            </div>
+          </div>
+          <div class="dual-clock-status">
+            <span id="ov-window-badge" class="tag-sage">加载时区状态…</span>
+            <span id="ov-window-tip" class="clock-tip-text"></span>
+          </div>
+          <button type="button" class="btn-outline btn-sm" data-jump="crossborder">打开跨国工具 →</button>
+        </section>
+
+        <!-- 每日心法 + 智能今日焦点双栏 -->
+        <div class="hero-duo">
+          <article class="quote-banner">
+            <div class="quote-meta">
+              <span class="tag-gold">今日心法</span>
+              <button type="button" id="next-quote-btn" class="btn-text">换一句 ↻</button>
+            </div>
+            <blockquote id="daily-quote-text" class="quote-text"></blockquote>
+            <p id="daily-quote-sub" class="quote-sub"></p>
+          </article>
+
+          <article class="card focus-next-card" aria-labelledby="focus-next-title">
+            <div class="quote-meta">
+              <span class="tag-sage">今日推荐行动</span>
+              <span id="focus-next-stage" class="kpi-delta">学练闭环</span>
+            </div>
+            <h2 id="focus-next-title" class="focus-next-title"></h2>
+            <p id="focus-next-desc" class="focus-next-desc"></p>
+            <div class="focus-next-actions">
+              <button type="button" id="focus-next-cta" class="btn-outline btn-sm">立即前往 →</button>
+            </div>
+          </article>
+        </div>
+
+        <!-- 核心数据概览卡片 -->
+        <div class="kpi-grid">
+          <div class="card kpi-card">
+            <span class="kpi-label">指南掌握进度</span>
+            <div class="kpi-value-row">
+              <strong id="kpi-guide-count" class="kpi-value">0 / 20</strong>
+              <span id="kpi-guide-pct" class="kpi-delta">0%</span>
+            </div>
+            <progress id="kpi-guide-progress" class="brand-progress" max="20" value="0">0%</progress>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">今日修行完成</span>
+            <div class="kpi-value-row">
+              <strong id="kpi-habit-today" class="kpi-value">0 / 6</strong>
+              <span id="kpi-habit-streak" class="kpi-delta">连续 0 天</span>
+            </div>
+            <progress id="kpi-habit-progress" class="brand-progress" max="6" value="0">0%</progress>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">情景演练通关</span>
+            <div class="kpi-value-row">
+              <strong id="kpi-sim-done" class="kpi-value">0 / 5</strong>
+              <span id="kpi-boundary-sub" class="kpi-delta">0 项清晰边界</span>
+            </div>
+            <progress id="kpi-sim-progress" class="brand-progress" max="5" value="0">0%</progress>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">近 7 次情绪稳态均分</span>
+            <div class="kpi-value-row">
+              <strong id="kpi-stability-avg" class="kpi-value">--</strong>
+              <span id="kpi-journal-total" class="kpi-delta">共 0 篇复盘</span>
+            </div>
+            <p class="kpi-foot">满分 10 分 · 稳态即底气</p>
+          </div>
+        </div>
+
+        <!-- 仪表盘双栏：五维雷达 + 今日快速打卡 & 安全词 -->
+        <div class="overview-grid">
+          <section class="card radar-card" aria-labelledby="radar-title">
+            <div class="card-head">
+              <div>
+                <h2 id="radar-title" class="card-title">五维主导力画像</h2>
+                <p id="overview-archetype-label" class="card-sub">尚未完成自评，先测一测当前基线</p>
+              </div>
+              <button type="button" class="btn-outline btn-sm" data-jump="toolkit-quiz">去自评</button>
+            </div>
+            <div class="radar-wrap" id="overview-radar-wrap" aria-label="五维能力雷达图"></div>
+            <div id="overview-dim-bars" class="dim-mini-list"></div>
+          </section>
+
+          <div class="overview-right">
+            <section class="card" aria-labelledby="quick-habits-title">
+              <div class="card-head">
+                <div>
+                  <h2 id="quick-habits-title" class="card-title">今日修行速签</h2>
+                  <p id="today-date-label" class="card-sub"></p>
+                </div>
+                <button type="button" class="btn-text" data-jump="habits">全部管理 →</button>
+              </div>
+              <ul id="overview-habits-list" class="quick-habit-list"></ul>
+            </section>
+
+            <section class="card safeword-mini-card" aria-labelledby="quick-safe-title">
+              <div class="card-head">
+                <div>
+                  <h2 id="quick-safe-title" class="card-title">当前安全词速览</h2>
+                  <p class="card-sub">任何时刻无条件生效</p>
+                </div>
+                <button type="button" class="btn-text" data-jump="boundaries">编辑协议 →</button>
+              </div>
+              <div class="safeword-pills" id="overview-safewords"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- 最近复盘预览 -->
+        <section class="card recent-journal-card" aria-labelledby="recent-journal-title">
+          <div class="card-head">
+            <div>
+              <h2 id="recent-journal-title" class="card-title">最近一次实战复盘</h2>
+              <p class="card-sub">每次沉淀都让下一次引领更有分寸</p>
+            </div>
+            <button type="button" class="btn-text" data-jump="journal">查看全部日志 →</button>
+          </div>
+          <div id="overview-latest-journal"></div>
+        </section>
+      </section>
+
+      <!-- 2. DOM 五维修习指南与核心术语学习 -->
+      <section class="view" id="view-guide" aria-labelledby="guide-heading" hidden>
+        <header class="view-header">
+          <div>
+            <p class="eyebrow">CURRICULUM &amp; GLOSSARY · 24 节指南课程 + 100 词双语术语库</p>
+            <h1 id="guide-heading" class="view-title">系统修习、个人笔记与术语精学</h1>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="toggle-all-lessons-btn" class="btn-outline btn-sm" aria-expanded="false">
+              <span class="label-expand">展开全部章节</span>
+              <span class="label-collapse">收起全部章节</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="tabs-wrapper" data-tabgroup="guide">
+          <div class="tablist" role="tablist" aria-label="指南与术语切换">
+            <button type="button" role="tab" id="gtab-lessons" class="tab-btn" aria-selected="true" tabindex="0">
+              体系指南课程 (24节)
+            </button>
+            <button type="button" role="tab" id="gtab-glossary" class="tab-btn" aria-selected="false" tabindex="-1">
+              核心术语学习与闪卡 (100词)
+            </button>
+          </div>
+
+          <!-- Panel 1: 24 节体系指南 -->
+          <div role="tabpanel" aria-labelledby="gtab-lessons" id="gpanel-lessons">
+            <div class="tabpanel-inner">
+              <div class="guide-toolbar">
+                <div class="filter-bar" id="guide-filter-bar" role="group" aria-label="按维度筛选指南">
+                  <button type="button" class="chip is-active" data-dim="all">全部模块 (24)</button>
+                  <button type="button" class="chip" data-dim="mindset">内在定力</button>
+                  <button type="button" class="chip" data-dim="ethics">边界伦理</button>
+                  <button type="button" class="chip" data-dim="communication">沟通协商</button>
+                  <button type="button" class="chip" data-dim="leadership">气场引领</button>
+                  <button type="button" class="chip" data-dim="aftercare">情绪承托</button>
+                </div>
+                <div class="filter-bar" id="guide-state-filter-bar" role="group" aria-label="按学习状态筛选">
+                  <button type="button" class="chip is-active" data-state="all">全部状态</button>
+                  <button type="button" class="chip" data-state="unmastered">待掌握</button>
+                  <button type="button" class="chip" data-state="noted">含个人笔记</button>
+                </div>
+              </div>
+
+              <div id="guide-modules-container" class="guide-modules"></div>
+            </div>
+          </div>
+
+          <!-- Panel 2: 100 词核心术语词典与翻转闪卡 -->
+          <div role="tabpanel" aria-labelledby="gtab-glossary" id="gpanel-glossary" hidden="until-found">
+            <div class="tabpanel-inner">
+              <section class="card glossary-hero-card">
+                <div class="glossary-hero-top">
+                  <div style="flex:1;min-width:240px;">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+                      <h2 class="card-title">中英双语核心术语库（100 词）</h2>
+                      <span id="glossary-progress-pill" class="tag-sage">已熟记 0 / 100（0%）</span>
+                    </div>
+                    <p class="card-sub" style="margin:0 0 10px;">读懂 D/s 关系伦理、依恋心理学与跨国线上常用术语，纠偏网络误解，做到对话专业从容。</p>
+                    <progress id="glossary-progress-bar" class="brand-progress" max="100" value="0">0%</progress>
+                  </div>
+
+                  <div class="glossary-mode-actions">
+                    <div class="status-segmented" role="group" aria-label="术语学习模式切换">
+                      <button type="button" id="glossary-mode-dict" class="seg-btn is-active" data-val="yes">词典精读</button>
+                      <button type="button" id="glossary-mode-flash" class="seg-btn" data-val="maybe">闪卡背词</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="glossary-controls-row">
+                  <div class="filter-bar" id="glossary-cat-filter" style="margin-bottom:0;" role="group" aria-label="按领域筛选术语">
+                    <button type="button" class="chip is-active" data-cat="all">全部领域 (100)</button>
+                    <button type="button" class="chip" data-cat="roles">角色原型 (20)</button>
+                    <button type="button" class="chip" data-cat="ethics">安全伦理 (20)</button>
+                    <button type="button" class="chip" data-cat="mindspace">心理与承托 (20)</button>
+                    <button type="button" class="chip" data-cat="leadership">日常与线上 (20)</button>
+                    <button type="button" class="chip" data-cat="psych">依恋与警戒 (20)</button>
+                  </div>
+                  <div class="glossary-right-filters">
+                    <div class="filter-bar" id="glossary-state-filter" style="margin-bottom:0;" role="group" aria-label="按掌握度筛选术语">
+                      <button type="button" class="chip is-active" data-gstate="all">全部</button>
+                      <button type="button" class="chip" data-gstate="unmastered">待熟记</button>
+                      <button type="button" class="chip" data-gstate="mastered">已熟记</button>
+                    </div>
+                    <div class="glossary-search-box">
+                      <label for="glossary-search-input" class="visually-hidden">搜索中英文术语</label>
+                      <input type="search" id="glossary-search-input" placeholder="搜索英文或中文术语…">
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- A. 词典精读视图 -->
+              <div id="glossary-cards-grid" class="glossary-grid"></div>
+
+              <!-- B. 翻转闪卡背词台 -->
+              <section id="glossary-flashcard-stage" class="card flashcard-stage" hidden></section>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 每日修行打卡 -->
+      <section class="view" id="view-habits" aria-labelledby="habits-heading" hidden>
+        <header class="view-header">
+          <div>
+            <p class="eyebrow">DAILY PRACTICE · 日常微主导修习</p>
+            <h1 id="habits-heading" class="view-title">把稳态与引领融入日常</h1>
+          </div>
+        </header>
+
+        <div class="card habit-summary-bar">
+          <div class="habit-stat">
+            <span class="kpi-label">今日完成</span>
+            <strong id="habit-page-today" class="kpi-value">0 / 6</strong>
+          </div>
+          <div class="habit-stat">
+            <span class="kpi-label">当前连续打卡</span>
+            <strong id="habit-page-streak" class="kpi-value">0 天</strong>
+          </div>
+          <div class="habit-stat">
+            <span class="kpi-label">近 30 日达标天数</span>
+            <strong id="habit-page-month" class="kpi-value">0 天</strong>
+          </div>
+        </div>
+
+        <!-- 30 天节律热力图 -->
+        <section class="card" aria-labelledby="heatmap-title">
+          <div class="card-head">
+            <div>
+              <h2 id="heatmap-title" class="card-title">近 30 日修习节律热力图</h2>
+              <p class="card-sub">色块越深代表当日完成率越高，看见克制与自律的复利</p>
+            </div>
+            <div class="heatmap-legend" aria-hidden="true">
+              <span>少</span>
+              <i class="hm-cell lv-0"></i>
+              <i class="hm-cell lv-1"></i>
+              <i class="hm-cell lv-2"></i>
+              <i class="hm-cell lv-3"></i>
+              <span>满</span>
+            </div>
+          </div>
+          <div id="habit-heatmap-grid" class="heatmap-grid"></div>
+        </section>
+
+        <section class="card" aria-labelledby="habit-list-title">
+          <div class="card-head">
+            <div>
+              <h2 id="habit-list-title" class="card-title">今日修习清单（附近 7 日节律）</h2>
+              <p id="habit-list-sub" class="card-sub">勾选项自动记录至今日日期；下方预设库含精选修习动作，按需一键加入，建议每日保持 5–8 项精练打卡。</p>
+            </div>
+            <button type="button" id="reset-default-habits-btn" class="btn-ghost btn-sm">恢复默认 6 项</button>
+          </div>
+          <div id="habits-full-list" class="habit-full-list"></div>
+        </section>
+
+        <!-- 日常微主导修习预设库（按当前版本动态渲染套装与预设） -->
+        <section class="card" id="habit-presets-section" aria-labelledby="habit-presets-title">
+          <div class="card-head">
+            <div>
+              <h2 id="habit-presets-title" class="card-title">日常微主导修习预设库</h2>
+              <p id="habit-pack-desc" class="card-sub">按你当下所处的关系阶段选择单条加入，或一键装填整套场景修习方案。</p>
+            </div>
+            <button type="button" id="apply-habit-pack-btn" class="btn-primary btn-sm" hidden>+ 一键加入本套装</button>
+          </div>
+          <div class="filter-bar" id="habit-pack-filter-bar" role="group" aria-label="按场景套装筛选预设"></div>
+          <div id="habit-presets-grid" class="habit-presets-grid"></div>
+        </section>
+
+        <section class="card" aria-labelledby="add-habit-title">
+          <h2 id="add-habit-title" class="card-title">添加自定义日常修行项</h2>
+          <form id="add-habit-form" class="inline-form">
+            <div class="form-row">
+              <div class="field">
+                <label for="new-habit-title" class="field-label">修行动作名称</label>
+                <input type="text" id="new-habit-title" required maxlength="40" data-error="new-habit-error" placeholder="例如：约会前提前查好停车与备选方案">
+                <div id="new-habit-error" class="error-msg">
+                  <span role="img" aria-label="错误">✕</span> 请输入修行动作名称。
+                </div>
+              </div>
+              <div class="field field-sm">
+                <label for="new-habit-dim" class="field-label">所属维度</label>
+                <select id="new-habit-dim">
+                  <option value="mindset">内在定力</option>
+                  <option value="ethics">边界伦理</option>
+                  <option value="communication">沟通协商</option>
+                  <option value="leadership" selected>气场引领</option>
+                  <option value="aftercare">情绪承托</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="new-habit-detail" class="field-label">执行标准 / 提醒细节（可选）</label>
+              <input type="text" id="new-habit-detail" maxlength="100" placeholder="例如：让对方不用为琐碎路线操心，保持从容">
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">添加到每日清单</button>
+            </div>
+          </form>
+        </section>
+      </section>
+
+      <!-- 4. 边界、伴侣画像与反操控自检 -->
+      <section class="view" id="view-boundaries" aria-labelledby="boundaries-heading" hidden>
+        <header class="view-header">
+          <div>
+            <p class="eyebrow">BOUNDARIES, PROFILE &amp; ETHICS · 边界协议与关系档案</p>
+            <h1 id="boundaries-heading" class="view-title">安全词、伴侣安心画像与健康度自检</h1>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="copy-proposal-btn" class="btn-outline">复制伴侣沟通提案</button>
+          </div>
+        </header>
+
+        <!-- 遵循 modern-web-guidance: tabs（无 aria-controls，border-block-end 指示器，hidden="until-found"） -->
+        <div class="tabs-wrapper" data-tabgroup="boundaries">
+          <div class="tablist" role="tablist" aria-label="边界管理子栏目">
+            <button type="button" role="tab" id="btab-protocol" class="tab-btn" aria-selected="true" tabindex="0">
+              安全词与边界清单
+            </button>
+            <button type="button" role="tab" id="btab-transition" class="tab-btn" aria-selected="false" tabindex="-1">
+              朋友转恋人过渡
+            </button>
+            <button type="button" role="tab" id="btab-personality" class="tab-btn" aria-selected="false" tabindex="-1">
+              性格适配策略库 (8类)
+            </button>
+            <button type="button" role="tab" id="btab-partner" class="tab-btn" aria-selected="false" tabindex="-1">
+              伴侣安心画像卡
+            </button>
+            <button type="button" role="tab" id="btab-audit" class="tab-btn" aria-selected="false" tabindex="-1">
+              绿旗 / 红旗月度自检
+            </button>
+          </div>
+
+          <!-- Panel 1: 安全词与边界清单 -->
+          <div role="tabpanel" aria-labelledby="btab-protocol" id="bpanel-protocol">
+            <div class="tabpanel-inner">
+              <section class="card safeword-editor-card" aria-labelledby="safeword-config-title">
+                <div class="card-head">
+                  <div>
+                    <h2 id="safeword-config-title" class="card-title">专属交通灯安全词协议</h2>
+                    <p class="card-sub">自定义你们自然顺口的暗号，修改后自动本地保存</p>
+                  </div>
+                </div>
+                <div class="safeword-inputs-grid">
+                  <div class="sw-box sw-green">
+                    <label for="sw-green-input" class="sw-label">● 绿灯（状态极佳，可继续）</label>
+                    <input type="text" id="sw-green-input" maxlength="24" placeholder="例如：绿灯 / 很舒服">
+                  </div>
+                  <div class="sw-box sw-yellow">
+                    <label for="sw-yellow-input" class="sw-label">● 黄灯（放慢节奏，需确认感受）</label>
+                    <input type="text" id="sw-yellow-input" maxlength="24" placeholder="例如：黄灯 / 慢一点">
+                  </div>
+                  <div class="sw-box sw-red">
+                    <label for="sw-red-input" class="sw-label">● 红灯（立刻暂停，直接安抚）</label>
+                    <input type="text" id="sw-red-input" maxlength="24" placeholder="例如：红灯 / 抱抱我">
+                  </div>
+                </div>
+              </section>
+
+              <div class="filter-bar" id="boundary-filter-bar" role="group" aria-label="按状态筛选边界条目">
+                <button type="button" class="chip is-active" data-status="all">全部条目</button>
+                <button type="button" class="chip" data-status="yes">已共识 (Yes)</button>
+                <button type="button" class="chip" data-status="maybe">待探讨 (Maybe)</button>
+                <button type="button" class="chip" data-status="no">硬边界 (No)</button>
+                <button type="button" class="chip" data-status="unset">暂未定</button>
+              </div>
+
+              <div id="boundaries-container" class="boundary-groups"></div>
+
+              <section class="card" aria-labelledby="add-boundary-title">
+                <h2 id="add-boundary-title" class="card-title">新增个人边界 / 互动约定条款</h2>
+                <form id="add-boundary-form" class="inline-form">
+                  <div class="form-row">
+                    <div class="field">
+                      <label for="new-boundary-title" class="field-label">条款内容</label>
+                      <input type="text" id="new-boundary-title" required maxlength="80" data-error="new-boundary-error" placeholder="例如：每周五晚定为无手机专注约会夜">
+                      <div id="new-boundary-error" class="error-msg">
+                        <span role="img" aria-label="错误">✕</span> 请输入边界条款内容。
+                      </div>
+                    </div>
+                    <div class="field field-sm">
+                      <label for="new-boundary-cat" class="field-label">分类</label>
+                      <select id="new-boundary-cat">
+                        <option value="日常引领">日常引领</option>
+                        <option value="沟通与边界">沟通与边界</option>
+                        <option value="安全红线">安全红线</option>
+                        <option value="事后承托">事后承托</option>
+                        <option value="自定义约定">自定义约定</option>
+                      </select>
+                    </div>
+                    <div class="field field-sm">
+                      <label for="new-boundary-status" class="field-label">初始状态</label>
+                      <select id="new-boundary-status">
+                        <option value="yes">已共识 (Yes)</option>
+                        <option value="maybe" selected>待探讨 (Maybe)</option>
+                        <option value="no">硬边界 (No)</option>
+                        <option value="unset">暂未定</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="new-boundary-note" class="field-label">执行备注 / 触发注意点（可选）</label>
+                    <input type="text" id="new-boundary-note" maxlength="120" placeholder="例如：需要提前一天确认双方加班情况">
+                  </div>
+                  <div class="form-actions">
+                    <button type="submit" class="btn-primary">保存该条款</button>
+                  </div>
+                </form>
+              </section>
+            </div>
+          </div>
+
+          <!-- Panel 2: 朋友到恋人的五阶平稳过渡工具 -->
+          <div role="tabpanel" aria-labelledby="btab-transition" id="bpanel-transition" hidden="until-found">
+            <div class="tabpanel-inner">
+              <!-- 五阶过渡进度与里程碑清单 -->
+              <section class="card" aria-labelledby="transition-roadmap-title">
+                <div class="card-head">
+                  <div>
+                    <h2 id="transition-roadmap-title" class="card-title">朋友 → 恋人五阶平稳升维路线图</h2>
+                    <p class="card-sub">点击标定当前所处阶段，并逐项勾选已落地的过渡动作——用克制张力与安全感取代尴尬逼宫。</p>
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" id="jump-trans-lesson-btn" class="btn-outline btn-sm">精读 Stage 06 课程</button>
+                    <button type="button" id="jump-trans-sim-btn" class="btn-primary btn-sm">演练副本六 →</button>
+                  </div>
+                </div>
+
+                <div class="transition-progress-row">
+                  <span id="transition-progress-text" class="kpi-delta">里程碑进度 0 / 15</span>
+                  <progress id="transition-progress-bar" class="brand-progress" max="15" value="0">0%</progress>
+                </div>
+
+                <div id="transition-stage-stepper" class="transition-stepper" role="group" aria-label="选择当前关系过渡阶段"></div>
+                <div id="transition-stage-detail" class="transition-stage-detail"></div>
+              </section>
+
+              <!-- 绿/黄/红灯升温信号评估雷达 -->
+              <section class="card" aria-labelledby="transition-signals-title">
+                <div class="card-head">
+                  <div>
+                    <h2 id="transition-signals-title" class="card-title">好友升温信号评估雷达（判断最佳推进窗口）</h2>
+                    <p class="card-sub">客观勾选近期观察到的真实反馈，系统自动给出窗口期判定与下一步策略，杜绝一厢情愿或错失时机。</p>
+                  </div>
+                  <button type="button" id="reset-transition-signals-btn" class="btn-ghost btn-sm">重置信号</button>
+                </div>
+
+                <div id="transition-verdict-banner" class="audit-banner"></div>
+                <div id="transition-signals-grid" class="signals-three-cols"></div>
+              </section>
+
+              <!-- 高频过渡现场直接可用话术 -->
+              <section class="card" aria-labelledby="transition-scripts-title">
+                <div class="card-head">
+                  <div>
+                    <h2 id="transition-scripts-title" class="card-title">过渡关键时刻 · 示范话术与体面退场预案</h2>
+                    <p class="card-sub">不卑不亢、进退自如：既敢于坦荡亮明心意，也能在对方犹豫时优雅退回安全距。</p>
+                  </div>
+                </div>
+                <div id="transition-scripts-grid" class="transition-scripts-grid"></div>
+              </section>
+            </div>
+          </div>
+
+          <!-- Panel 3: 性格适配策略库（8类不同性格对象的应对措施与方法） -->
+          <div role="tabpanel" aria-labelledby="btab-personality" id="bpanel-personality" hidden="until-found">
+            <div class="tabpanel-inner">
+              <!-- 已标记复合性格综合速查卡 -->
+              <section id="personality-composite-card" class="card personality-composite-card" aria-labelledby="composite-title" hidden></section>
+
+              <div class="card personality-intro-card">
+                <div class="card-head" style="margin-bottom:10px;">
+                  <div>
+                    <h2 class="card-title">面对不同性格对象的专属主导措施与方法</h2>
+                    <p class="card-sub">真实的人往往带有 2–3 种复合特质（例如「外强内软 + 轻度回避」或「傲娇试探 + 轻度焦虑」）。点击卡片右上角「标记适配」即可组合生成专属应对速查，并可一键同步至伴侣安心画像。</p>
+                  </div>
+                </div>
+                <div class="filter-bar" id="personality-filter-bar" style="margin-bottom:0;" role="group" aria-label="按伴侣性格特征筛选">
+                  <button type="button" class="chip is-active" data-ptag="all">全部性格 (8)</button>
+                  <button type="button" class="chip" data-ptag="pinned">已标记适配</button>
+                  <button type="button" class="chip" data-ptag="安全感需求高">安全感需求高</button>
+                  <button type="button" class="chip" data-ptag="防备心强">防备心强</button>
+                  <button type="button" class="chip" data-ptag="决策疲惫">决策疲惫</button>
+                  <button type="button" class="chip" data-ptag="容易挑衅试探">容易挑衅试探</button>
+                  <button type="button" class="chip" data-ptag="边界偏软">边界偏软</button>
+                  <button type="button" class="chip" data-ptag="慢热高敏">慢热高敏</button>
+                  <button type="button" class="chip" data-ptag="重视逻辑">重视逻辑</button>
+                  <button type="button" class="chip" data-ptag="高能量">高能量</button>
+                </div>
+              </div>
+
+              <div id="personality-cards-container" class="personality-grid accordion"></div>
+            </div>
+          </div>
+
+          <!-- Panel 3: 伴侣安心画像卡 -->
+          <div role="tabpanel" aria-labelledby="btab-partner" id="bpanel-partner" hidden="until-found">
+            <div class="tabpanel-inner">
+              <section class="card" aria-labelledby="partner-memo-title">
+                <div class="card-head">
+                  <div>
+                    <h2 id="partner-memo-title" class="card-title">伴侣安心画像与专属安抚备忘录</h2>
+                    <p class="card-sub">真正顶级的主导力，源于记住对方所有细微的喜好与软肋。所有字段失焦自动保存。</p>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <button type="button" id="jump-personality-from-memo" class="btn-outline btn-sm">去性格策略库匹配 →</button>
+                    <span class="tag-sage">自动本地保存</span>
+                  </div>
+                </div>
+                <div class="partner-memo-grid">
+                  <div class="field">
+                    <label for="pm-nickname" class="field-label">私密爱称 / 专属称呼</label>
+                    <input type="text" id="pm-nickname" maxlength="40" placeholder="例如：平时叫名字，独处时喜欢的称呼…">
+                  </div>
+                  <div class="field">
+                    <label for="pm-love-lang" class="field-label">核心爱的语言与依恋倾向</label>
+                    <input type="text" id="pm-love-lang" maxlength="80" placeholder="例如：肯定言辞 + 肢体接触；略偏焦虑型需要高确定性">
+                  </div>
+                  <div class="field">
+                    <label for="pm-calm" class="field-label">瞬间安心开关（什么动作/话语能让对方迅速放松）</label>
+                    <textarea id="pm-calm" rows="3" placeholder="例如：放低声音摸头、提前报备行程、帮对方把纠结的琐事直接拍板…"></textarea>
+                  </div>
+                  <div class="field">
+                    <label for="pm-aftercare" class="field-label">专属 Aftercare 偏好清单</label>
+                    <textarea id="pm-aftercare" rows="3" placeholder="例如：温热的蜂蜜水、盖厚毛毯、安静抱 10 分钟不说话、次日早上发一句肯定消息…"></textarea>
+                  </div>
+                  <div class="field">
+                    <label for="pm-stress" class="field-label">疲惫 / 情绪低谷预警信号（何时必须放缓节奏）</label>
+                    <textarea id="pm-stress" rows="3" placeholder="例如：回复变短、下意识耸肩咬嘴唇、连续加班后需要独处充电…"></textarea>
+                  </div>
+                  <div class="field">
+                    <label for="pm-triggers" class="field-label">绝对避雷区 / 敏感触发点</label>
+                    <textarea id="pm-triggers" rows="3" placeholder="例如：极度讨厌突然提高音量、讨厌被当众调侃、疲惫时不想做选择题…"></textarea>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <!-- Panel 3: 绿旗 / 红旗月度自检仪 -->
+          <div role="tabpanel" aria-labelledby="btab-audit" id="bpanel-audit" hidden="until-found">
+            <div class="tabpanel-inner">
+              <section class="card" aria-labelledby="audit-title">
+                <div class="card-head">
+                  <div>
+                    <h2 id="audit-title" class="card-title">反操控绿旗 / 红旗自我体检</h2>
+                    <p class="card-sub">每月如实自省一次：勾选过去 30 天符合你真实表现的项目，守住健康主导的纯度。</p>
+                  </div>
+                  <button type="button" id="reset-audit-btn" class="btn-ghost btn-sm">重置勾选</button>
+                </div>
+
+                <div id="audit-score-banner" class="audit-banner"></div>
+
+                <div class="audit-columns">
+                  <div class="audit-col audit-green-col">
+                    <h3 class="audit-col-title is-green">● 健康主导绿旗（越多越稳健）</h3>
+                    <div id="audit-green-list" class="audit-list"></div>
+                  </div>
+                  <div class="audit-col audit-red-col">
+                    <h3 class="audit-col-title is-red">● 操控倾向红旗（任意一项即需立刻刹车）</h3>
+                    <div id="audit-red-list" class="audit-list"></div>
+                  </div>
+                </div>
+
+                <div id="audit-prescriptions" class="audit-prescriptions" hidden></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. 情绪与实战复盘日志 -->
+      <section class="view" id="view-journal" aria-labelledby="journal-heading" hidden>
+        <header class="view-header">
+          <div>
+            <p class="eyebrow">REFLECTION JOURNAL · 私密成长与 Aftercare 复盘</p>
+            <h1 id="journal-heading" class="view-title">追踪稳态、复盘张力与情绪着陆</h1>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="export-md-btn" class="btn-outline">导出 Markdown</button>
+            <button type="button" id="open-journal-modal-btn" class="btn-primary">+ 写一篇新复盘</button>
+          </div>
+        </header>
+
+        <!-- 稳态 × 电量双曲线趋势图 -->
+        <section class="card trend-card" aria-labelledby="trend-chart-title">
+          <div class="card-head">
+            <div>
+              <h2 id="trend-chart-title" class="card-title">情绪稳态 × 自身电量趋势（近 10 篇复盘）</h2>
+              <p id="trend-insight-text" class="card-sub">记录 2 篇以上复盘后，自动绘制你的稳态与能量相关性曲线。</p>
+            </div>
+            <div class="trend-legend">
+              <span class="legend-item"><i class="dot-burgundy"></i>情绪稳态</span>
+              <span class="legend-item"><i class="dot-gold"></i>自身电量</span>
+            </div>
+          </div>
+          <div id="journal-trend-wrap" class="trend-wrap" tabindex="0" role="region" aria-label="情绪稳态与自身电量趋势图"></div>
+        </section>
+
+        <div class="journal-controls">
+          <div class="filter-bar" id="journal-filter-bar" role="group" aria-label="按场景筛选复盘日志">
+            <button type="button" class="chip is-active" data-tag="all">全部记录</button>
+            <button type="button" class="chip" data-tag="日常引领">日常引领</button>
+            <button type="button" class="chip" data-tag="边界协商">边界协商</button>
+            <button type="button" class="chip" data-tag="冲突稳态">冲突稳态</button>
+            <button type="button" class="chip" data-tag="深度亲密">深度亲密</button>
+            <button type="button" class="chip" data-tag="自我觉察">自我觉察</button>
+          </div>
+          <div class="journal-search-wrap">
+            <label for="journal-search-input" class="visually-hidden">搜索复盘日志关键词</label>
+            <input type="search" id="journal-search-input" placeholder="筛选日志关键词…">
+          </div>
+        </div>
+
+        <div id="journal-list-container" class="journal-list"></div>
+      </section>
+
+      <!-- 6. 演练、五维自评与现场锦囊 -->
+      <section class="view" id="view-toolkit" aria-labelledby="toolkit-heading" hidden>
+        <header class="view-header">
+          <div>
+            <p class="eyebrow">SIMULATOR, ASSESSMENT &amp; PLAYBOOK · 演练与基线评估</p>
+            <h1 id="toolkit-heading" class="view-title">情景实战模拟、五维自评与现场话术</h1>
+          </div>
+        </header>
+
+        <div class="tabs-wrapper" data-tabgroup="toolkit">
+          <div class="tablist" role="tablist" aria-label="实战与自评工具">
+            <button type="button" role="tab" id="tab-simulator" class="tab-btn" aria-selected="true" tabindex="0">
+              情景对话演练场 (6副本)
+            </button>
+            <button type="button" role="tab" id="tab-assessment" class="tab-btn" aria-selected="false" tabindex="-1">
+              五维主导力自评 (20题)
+            </button>
+            <button type="button" role="tab" id="tab-playbook" class="tab-btn" aria-selected="false" tabindex="-1">
+              高情商话术锦囊 (6场景)
+            </button>
+          </div>
+
+          <!-- Panel A: 情景对话实战模拟器 -->
+          <div role="tabpanel" aria-labelledby="tab-simulator" id="panel-simulator">
+            <div class="tabpanel-inner">
+              <div class="sim-layout">
+                <aside class="card sim-sidebar-card" aria-labelledby="sim-list-heading">
+                  <h2 id="sim-list-heading" class="card-title">选择实战副本</h2>
+                  <p class="card-sub">离线互动决策训练，把理论练成肌肉记忆</p>
+                  <div id="sim-scenario-list" class="sim-list"></div>
+                </aside>
+                <section class="card sim-stage-card" id="sim-stage-container" aria-live="polite"></section>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel B: 五维自评测评 -->
+          <div role="tabpanel" aria-labelledby="tab-assessment" id="panel-assessment" hidden="until-found">
+            <div class="tabpanel-inner">
+              <div id="assessment-result-banner" class="card assessment-result" hidden></div>
+
+              <section class="card" aria-labelledby="quiz-form-title">
+                <div class="card-head">
+                  <div>
+                    <h2 id="quiz-form-title" class="card-title">真实作答 · 定期复测追踪成长曲线</h2>
+                    <p class="card-sub">1 = 几乎不符合，3 = 视情况而定，5 = 非常稳定地做到。全部仅用于个人自我觉察。</p>
+                  </div>
+                  <button type="button" id="reset-quiz-btn" class="btn-ghost btn-sm">清空重填</button>
+                </div>
+                <form id="assessment-form">
+                  <div id="assessment-questions-list" class="quiz-list"></div>
+                  <div class="form-actions sticky-submit">
+                    <span id="quiz-progress-text" class="quiz-progress-text">已作答 0 / 20 题</span>
+                    <button type="submit" class="btn-primary">生成五维画像报告</button>
+                  </div>
+                </form>
+              </section>
+
+              <section class="card" aria-labelledby="quiz-history-title">
+                <h2 id="quiz-history-title" class="card-title">历史自评档案</h2>
+                <div id="assessment-history-list" class="history-list"></div>
+              </section>
+            </div>
+          </div>
+
+          <!-- Panel C: 现场话术锦囊 -->
+          <div role="tabpanel" aria-labelledby="tab-playbook" id="panel-playbook" hidden="until-found">
+            <div class="tabpanel-inner">
+              <section class="accordion card" id="playbook-accordion" aria-labelledby="playbook-acc-title">
+                <div class="card-head accordion-head">
+                  <div>
+                    <h2 id="playbook-acc-title" class="card-title">高频棘手现场应对剧本</h2>
+                    <p class="card-sub">点击展开查看稳态口诀、推荐原话、禁忌雷区与执行步骤</p>
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <button type="button" id="jump-spicy-from-playbook" class="btn-outline btn-sm">调戏与 S 语录库 (250句) →</button>
+                    <button type="button" id="toggle-all-playbooks-btn" class="btn-outline btn-sm" aria-expanded="false">
+                      <span class="label-expand">全部展开</span>
+                      <span class="label-collapse">全部收起</span>
+                    </button>
+                  </div>
+                </div>
+                <div id="playbooks-container" class="playbook-list"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. 主导力五段位认证考试（入门 / 中级 / 高级 / 特级 / 神级，共 100 题） -->
+      <section class="view" id="view-exam" aria-labelledby="exam-heading" hidden>
+        <header class="view-header">
+          <div>
+            <p class="eyebrow">TIER CERTIFICATION EXAM · 五段位 100 题深度认证考场</p>
+            <h1 id="exam-heading" class="view-title">主导力段位考试：从入门到神级</h1>
+          </div>
+          <div class="header-actions">
+            <span id="exam-current-rank-badge" class="tag-gold">当前段位：未定级</span>
+          </div>
+        </header>
+
+        <!-- A. 考试大厅 -->
+        <div id="exam-lobby">
+          <!-- 综合大考与错题本横幅 -->
+          <section class="card exam-hero-card" aria-labelledby="exam-hero-title">
+            <div class="exam-hero-main">
+              <div>
+                <span class="tag-burgundy">全题库 100 题 · 40 单选 · 30 多选 · 30 判断</span>
+                <h2 id="exam-hero-title" class="view-title" style="font-size:22px;margin:10px 0 6px;">分段晋级认证，或一口气挑战 100 题宗师全卷</h2>
+                <p class="card-sub">每个段位 20 题（8 单选 + 6 多选 + 6 判断，每题 5 分、满分 100 分），正确率达到通关线即点亮段位徽章；错题自动收入个人错题本，答对即销账。</p>
+              </div>
+              <div class="exam-hero-stats">
+                <div class="exam-mini-stat">
+                  <span>已点亮段位</span>
+                  <strong id="exam-stat-tiers">0 / 5</strong>
+                </div>
+                <div class="exam-mini-stat">
+                  <span>累计参考</span>
+                  <strong id="exam-stat-attempts">0 次</strong>
+                </div>
+                <div class="exam-mini-stat">
+                  <span>当前错题本</span>
+                  <strong id="exam-stat-wrongs">0 题</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="exam-hero-controls">
+              <label class="checkbox-label">
+                <input type="checkbox" id="exam-shuffle-checkbox">
+                <span>随机打乱题目顺序</span>
+              </label>
+              <div class="exam-hero-btns">
+                <button type="button" id="start-wrong-review-btn" class="btn-outline" disabled>重刷错题本 (0 题)</button>
+                <button type="button" id="start-full-exam-btn" class="btn-primary">开启 100 题综合大考</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 五大段位卡片 -->
+          <div id="exam-tiers-grid" class="exam-tiers-grid"></div>
+
+          <!-- 历史考试记录 -->
+          <section class="card" aria-labelledby="exam-history-title">
+            <div class="card-head">
+              <div>
+                <h2 id="exam-history-title" class="card-title">历史考试档案</h2>
+                <p class="card-sub">保留最近 15 次考试成绩与通关记录，所有数据自动存入本地</p>
+              </div>
+            </div>
+            <div id="exam-history-list" class="history-list"></div>
+          </section>
+        </div>
+
+        <!-- B. 沉浸式考场（考试进行中显示） -->
+        <div id="exam-runner" hidden>
+          <div class="card exam-sticky-bar">
+            <div class="exam-bar-top">
+              <div>
+                <span id="exam-run-badge" class="tag-gold">段位考试</span>
+                <strong id="exam-run-title" class="exam-run-title"></strong>
+              </div>
+              <div class="exam-bar-meta">
+                <span id="exam-run-timer" class="exam-timer" aria-label="已用时间">00:00</span>
+                <span id="exam-run-progress-text" class="kpi-delta">已答 0 / 10</span>
+                <button type="button" id="exam-exit-btn" class="btn-ghost btn-sm">退出考场</button>
+              </div>
+            </div>
+            <progress id="exam-run-progress" class="brand-progress" max="10" value="0">0%</progress>
+            <div id="exam-sheet-grid" class="exam-sheet-grid" aria-label="答题卡题号导航"></div>
+          </div>
+
+          <form id="exam-paper-form" novalidate>
+            <div id="exam-questions-container" class="exam-questions-list"></div>
+            <div class="card exam-submit-bar">
+              <div>
+                <strong id="exam-unanswered-hint">请完成全部题目后交卷</strong>
+                <p class="card-sub" style="margin:2px 0 0;">多选题需全部选对得分（少选、多选、错选均不得分）</p>
+              </div>
+              <div class="exam-submit-actions">
+                <button type="button" id="jump-first-unanswered-btn" class="btn-outline btn-sm" hidden>定位未答题</button>
+                <button type="submit" class="btn-primary">提交考卷并阅卷</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- C. 阅卷报告与逐题深度解析 -->
+        <div id="exam-result" hidden>
+          <section id="exam-result-hero" class="card exam-result-hero"></section>
+          <section id="exam-breakdown-card" class="card">
+            <h2 id="exam-breakdown-title" class="card-title" style="margin-bottom:14px;">题型 / 段位得分诊断</h2>
+            <div id="exam-breakdown-bars" class="exam-breakdown-grid"></div>
+          </section>
+          <section class="card" aria-labelledby="exam-review-title">
+            <div class="card-head">
+              <div>
+                <h2 id="exam-review-title" class="card-title">逐题深度解析与复盘</h2>
+                <p class="card-sub">答错的题目已自动加入个人错题本，随时可专项重刷</p>
+              </div>
+              <div class="filter-bar" id="exam-review-filter" style="margin-bottom:0;" role="group" aria-label="筛选解析题目">
+                <button type="button" class="chip is-active" data-mode="all">全部解析</button>
+                <button type="button" class="chip" data-mode="wrong">只看错题</button>
+              </div>
+            </div>
+            <div id="exam-review-list" class="exam-review-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- 8. 跨国纯线上专属实用工具（默认定制：中国 ⇄ 叙利亚） -->
+      <section class="view" id="view-crossborder" aria-labelledby="cb-heading" hidden>
+        <header class="view-header">
+          <div>
+            <p class="eyebrow">CROSS-BORDER STUDIO · 跨国纯线上专属实用工具（中国 ⇄ 叙利亚）</p>
+            <h1 id="cb-heading" class="view-title">双时区黄金窗口、约会策展与声音稳态训练</h1>
+          </div>
+          <div class="header-actions">
+            <span id="cb-live-status-pill" class="tag-sage">实时同步中</span>
+          </div>
+        </header>
+
+        <div class="tabs-wrapper" data-tabgroup="crossborder">
+          <div class="tablist" role="tablist" aria-label="跨国纯线上工具切换">
+            <button type="button" role="tab" id="cbtab-clock" class="tab-btn" aria-selected="true" tabindex="0">
+              双时区与连麦窗
+            </button>
+            <button type="button" role="tab" id="cbtab-dates" class="tab-btn" aria-selected="false" tabindex="-1">
+              约会 (30) 与对话卡 (100)
+            </button>
+            <button type="button" role="tab" id="cbtab-voice" class="tab-btn" aria-selected="false" tabindex="-1">
+              呼吸与声音自检 (20)
+            </button>
+            <button type="button" role="tab" id="cbtab-spicy" class="tab-btn" aria-selected="false" tabindex="-1">
+              调戏与 S 语录 (250)
+            </button>
+          </div>
+
+          <!-- Panel 1: 中叙双时区同步时钟 + 24小时窗口轴 + 一键预约换算 -->
+          <div role="tabpanel" aria-labelledby="cbtab-clock" id="cbpanel-clock">
+            <div class="tabpanel-inner">
+              <div class="cb-clocks-duo">
+                <article class="card cb-clock-card">
+                  <div class="cb-clock-top">
+                    <span class="tag-gold">我方时区</span>
+                    <select id="cb-host-tz-select" class="tz-select" aria-label="选择我方时区"></select>
+                  </div>
+                  <div id="cb-host-big-time" class="cb-big-time">--:--:--</div>
+                  <p id="cb-host-date-text" class="card-sub"></p>
+                </article>
+
+                <article class="card cb-clock-card is-partner-card">
+                  <div class="cb-clock-top">
+                    <span class="tag-burgundy">对方时区</span>
+                    <select id="cb-partner-tz-select" class="tz-select" aria-label="选择对方时区"></select>
+                  </div>
+                  <div id="cb-partner-big-time" class="cb-big-time">--:--:--</div>
+                  <p id="cb-partner-date-text" class="card-sub"></p>
+                </article>
+              </div>
+
+              <!-- 实时窗口诊断与 24 小时对齐时间轴 -->
+              <section class="card" aria-labelledby="cb-timeline-title">
+                <div class="card-head">
+                  <div>
+                    <h2 id="cb-timeline-title" class="card-title">24 小时中叙对齐时间轴（黄金连麦窗口一眼看清）</h2>
+                    <p id="cb-current-advice" class="card-sub"></p>
+                  </div>
+                  <div class="cb-legend">
+                    <span class="legend-item"><i class="cb-dot is-gold-win"></i>黄金深度连麦</span>
+                    <span class="legend-item"><i class="cb-dot is-morning-win"></i>早安/轻量窗口</span>
+                    <span class="legend-item"><i class="cb-dot is-sleep-win"></i>对方睡眠静音</span>
+                  </div>
+                </div>
+                <div id="cb-timeline-grid" class="cb-timeline-grid"></div>
+              </section>
+
+              <!-- 跨时区一键预约换算器（基于 Temporal.ZonedDateTime + Intl 降级） -->
+              <section class="card" aria-labelledby="cb-scheduler-title">
+                <div class="card-head">
+                  <div>
+                    <h2 id="cb-scheduler-title" class="card-title">连麦预约一键时差换算（中英双语邀约生成）</h2>
+                    <p class="card-sub">选一个你方便的日期与时间，自动精准换算为对方当地时间并生成无歧义双语确认文案。</p>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="field">
+                    <label for="cb-sched-date" class="field-label">我方日期</label>
+                    <input type="date" id="cb-sched-date">
+                  </div>
+                  <div class="field">
+                    <label for="cb-sched-time" class="field-label">我方时间</label>
+                    <input type="time" id="cb-sched-time" value="21:00">
+                  </div>
+                  <div class="field">
+                    <label for="cb-sched-topic" class="field-label">约会主题（可选）</label>
+                    <input type="text" id="cb-sched-topic" maxlength="40" value="同步看一部好电影 / 语音慢聊">
+                  </div>
+                </div>
+                <div id="cb-sched-output" class="cb-sched-output"></div>
+              </section>
+
+              <!-- 中叙跨国相处特别锦囊 -->
+              <section class="card" aria-labelledby="cb-syria-tips-title">
+                <h2 id="cb-syria-tips-title" class="card-title" style="margin-bottom:14px;">中国 ⇄ 叙利亚跨国相处特别稳态锦囊</h2>
+                <div id="cb-syria-tips-grid" class="cb-tips-grid"></div>
+              </section>
+            </div>
+          </div>
+
+          <!-- Panel 2: 跨国纯线上约会策展(30) & 100张中英双语深度抽卡 -->
+          <div role="tabpanel" aria-labelledby="cbtab-dates" id="cbpanel-dates" hidden="until-found">
+            <div class="tabpanel-inner">
+              <!-- 跨国深夜深度对话抽卡机 -->
+              <section class="card cb-question-studio" aria-labelledby="cb-qcard-title">
+                <div class="card-head">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
+                      <h2 id="cb-qcard-title" class="card-title">跨国深夜深度对话抽卡机（100 张中英双语问题卡）</h2>
+                      <span id="cb-qcard-discussed-pill" class="tag-sage">已聊过 0 / 100</span>
+                    </div>
+                    <p class="card-sub">连麦怕冷场或想自然从朋友升温？抽卡自动优先抽取未聊过的问题，也可展开全表按关键词检索。</p>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <button type="button" id="cb-toggle-all-qcards-btn" class="btn-outline btn-sm" aria-expanded="false">浏览全部 100 题</button>
+                    <button type="button" id="cb-draw-qcard-btn" class="btn-primary btn-sm">🎲 随机抽一张</button>
+                  </div>
+                </div>
+                <div class="filter-bar" id="cb-qcard-filter" role="group" aria-label="按深度筛选对话卡">
+                  <button type="button" class="chip is-active" data-qlevel="all">全部 (100)</button>
+                  <button type="button" class="chip" data-qlevel="轻松有趣">轻松有趣 (25)</button>
+                  <button type="button" class="chip" data-qlevel="微妙心动">微妙心动 (25)</button>
+                  <button type="button" class="chip" data-qlevel="灵魂深度">灵魂深度 (25)</button>
+                  <button type="button" class="chip" data-qlevel="中叙跨国与未来">中叙跨国与未来 (25)</button>
+                </div>
+                <div id="cb-qcard-display" class="cb-qcard-display"></div>
+
+                <!-- 可折叠：全部 100 题检索浏览面板 -->
+                <div id="cb-qcard-list-wrap" class="cb-qcard-list-wrap" hidden>
+                  <div class="cb-qlist-toolbar">
+                    <div class="filter-bar" id="cb-qlist-state-filter" style="margin-bottom:0;" role="group" aria-label="按已聊状态筛选">
+                      <button type="button" class="chip is-active" data-qstate="all">全部</button>
+                      <button type="button" class="chip" data-qstate="undiscussed">未聊过</button>
+                      <button type="button" class="chip" data-qstate="discussed">已聊过</button>
+                    </div>
+                    <div class="glossary-search-box">
+                      <label for="cb-qcard-search-input" class="visually-hidden">搜索 100 张双语对话卡</label>
+                      <input type="search" id="cb-qcard-search-input" placeholder="搜索中英文对话关键词…">
+                    </div>
+                  </div>
+                  <div id="cb-qcard-all-list" class="cb-qcard-all-list"></div>
+                </div>
+              </section>
+
+              <!-- 30 套纯线上高质感约会策展库 -->
+              <section class="card" aria-labelledby="cb-dates-title">
+                <div class="card-head">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
+                      <h2 id="cb-dates-title" class="card-title">纯线上跨国约会策展库（30 套方案 · 支持中英双语一键复制）</h2>
+                      <span id="cb-dates-done-pill" class="tag-sage">已体验 0 / 30</span>
+                    </div>
+                    <p class="card-sub">专门标明「低网速友好」方案，即使对方当地偶发网络卡顿，你依然能优雅切入 Plan B；支持标记已体验打卡。</p>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <div class="status-segmented" role="group" aria-label="邀约文案语言切换">
+                      <button type="button" id="cb-lang-zh" class="seg-btn is-active" data-val="yes">中文邀约</button>
+                      <button type="button" id="cb-lang-en" class="seg-btn" data-val="maybe">English</button>
+                    </div>
+                    <button type="button" id="cb-random-date-btn" class="btn-outline btn-sm">🎲 随机策展今晚</button>
+                  </div>
+                </div>
+                <div class="filter-bar" id="cb-date-filter" role="group" aria-label="按氛围筛选线上约会">
+                  <button type="button" class="chip is-active" data-dmood="all">全部方案 (30)</button>
+                  <button type="button" class="chip" data-dmood="lowBandwidth">低网速友好</button>
+                  <button type="button" class="chip" data-dmood="轻松破冰">轻松破冰</button>
+                  <button type="button" class="chip" data-dmood="深度升温">深度升温</button>
+                  <button type="button" class="chip" data-dmood="低耗能陪伴">低耗能陪伴</button>
+                </div>
+                <div id="cb-dates-grid" class="cb-dates-grid"></div>
+              </section>
+            </div>
+          </div>
+
+          <!-- Panel 3: 4-2-6 稳态呼吸急刹 + 纯离线本地声音张力练习器 -->
+          <div role="tabpanel" aria-labelledby="cbtab-voice" id="cbpanel-voice" hidden="until-found">
+            <div class="tabpanel-inner">
+              <div class="cb-voice-duo">
+                <!-- A. 4-2-6 情绪急刹呼吸引导 -->
+                <section class="card breather-card" aria-labelledby="breather-title">
+                  <div class="card-head">
+                    <div>
+                      <h2 id="breather-title" class="card-title">情绪急刹 · 4-2-6 稳态呼吸</h2>
+                      <p class="card-sub">收到带刺消息、被晾着焦虑或语音快急躁前，花 36 秒先把心率稳下来再开口。</p>
+                    </div>
+                  </div>
+                  <div class="breather-stage">
+                    <div id="breather-orb" class="breather-orb">
+                      <span id="breather-phase" class="breather-phase">准备就绪</span>
+                      <strong id="breather-count" class="breather-count">4-2-6</strong>
+                    </div>
+                    <p id="breather-round-text" class="card-sub">吸气 4 秒 → 屏息 2 秒 → 慢呼 6 秒（3 轮共 36 秒）</p>
+                    <div class="pomo-actions" style="margin-bottom:0;">
+                      <button type="button" id="breather-start-btn" class="btn-primary">开始稳态降温</button>
+                      <button type="button" id="breather-stop-btn" class="btn-ghost" hidden>停止</button>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- B. 纯离线本地声音张力试录与回听自检 -->
+                <section class="card voice-studio-card" aria-labelledby="voice-studio-title">
+                  <div class="card-head">
+                    <div>
+                      <h2 id="voice-studio-title" class="card-title">纯离线声音张力练习器</h2>
+                      <p class="card-sub">纯本地浏览器内存录音回听，绝不上传网络，点击销毁或刷新页面即彻底清除。</p>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <div class="status-segmented" role="group" aria-label="练习语料语言">
+                        <button type="button" id="vs-lang-zh" class="seg-btn is-active" data-val="yes">中文</button>
+                        <button type="button" id="vs-lang-en" class="seg-btn" data-val="maybe">EN</button>
+                      </div>
+                      <button type="button" id="vs-next-btn" class="btn-ghost btn-sm">换一句 ↻</button>
+                    </div>
+                  </div>
+
+                  <div id="vs-script-box" class="vs-script-box"></div>
+
+                  <div class="voice-rec-controls">
+                    <button type="button" id="voice-rec-btn" class="btn-primary">🎙 开始试录（最多 30 秒）</button>
+                    <span id="voice-rec-timer" class="exam-timer">00:00</span>
+                    <button type="button" id="voice-clear-btn" class="btn-ghost btn-sm" hidden>销毁录音</button>
+                  </div>
+
+                  <div id="voice-meter-wrap" class="voice-meter-wrap" hidden>
+                    <span class="field-hint">实时收音音量：</span>
+                    <div class="voice-meter-track"><div id="voice-meter-fill" class="voice-meter-fill"></div></div>
+                  </div>
+
+                  <p id="voice-rec-error" class="pin-error" style="text-align:left;" hidden></p>
+
+                  <div id="voice-playback-wrap" class="voice-playback-wrap" hidden>
+                    <span class="field-label">本地私密回放（仅存于当前页面内存）：</span>
+                    <audio id="voice-audio-player" controls></audio>
+                  </div>
+
+                  <div class="voice-checklist">
+                    <span class="field-label">回听声线 4 项自检：</span>
+                    <label class="checkbox-label"><input type="checkbox" class="vc-box"><span>语速比平时放慢约 20%，从容不赶场</span></label>
+                    <label class="checkbox-label"><input type="checkbox" class="vc-box"><span>句尾语调微微下沉，没有讨好式上扬尾音</span></label>
+                    <label class="checkbox-label"><input type="checkbox" class="vc-box"><span>关键表达前留出半秒停顿与平稳呼吸</span></label>
+                    <label class="checkbox-label"><input type="checkbox" class="vc-box"><span>声线松弛温和、有温度，没有刻意端架子</span></label>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 4: 250 句中英双语调戏撩拨与主导者轻 S 气场语录库 -->
+          <div role="tabpanel" aria-labelledby="cbtab-spicy" id="cbpanel-spicy" hidden="until-found">
+            <div class="tabpanel-inner">
+              <div class="spicy-consent-banner" role="note">
+                <strong>共识与尺度提醒：</strong>
+                <span>🌶️ 微甜撩拨适合日常升温；🌶️🌶️ 轻 S 与 🌶️🌶️🌶️ 微辣口语仅限双方已建立清晰共识、处于安全绿灯状态时使用。严禁人格羞辱，强势压迫后建议顺手接一句「压迫转柔」完成温柔着陆。</span>
+              </div>
+
+              <section class="card spicy-spotlight-card" aria-labelledby="spicy-studio-title">
+                <div class="card-head">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
+                      <h2 id="spicy-studio-title" class="card-title">调戏撩拨与主导者轻 S 气场语录库（250 句中英双语）</h2>
+                      <span id="spicy-result-pill" class="tag-sage">当前 250 / 250 句</span>
+                      <span id="spicy-fav-pill" class="tag-gold">已收藏 0 句</span>
+                    </div>
+                    <p class="card-sub">覆盖坏笑调戏、轻 S 指令、驯服傲娇、微辣占有与压迫转柔五大风格（每类 50 句），配地道中英双语与声线时机提示。</p>
+                  </div>
+                  <button type="button" id="spicy-draw-btn" class="btn-primary btn-sm">🎲 随机抽一句</button>
+                </div>
+
+                <!-- 风格分类筛选 -->
+                <div class="filter-bar" id="spicy-cat-filter" role="group" aria-label="按风格筛选语录">
+                  <button type="button" class="chip is-active" data-scat="all">全部风格 (250)</button>
+                  <button type="button" class="chip" data-scat="tease">坏笑调戏 (50)</button>
+                  <button type="button" class="chip" data-scat="firm">轻 S 指令 (50)</button>
+                  <button type="button" class="chip" data-scat="brat">驯服傲娇 (50)</button>
+                  <button type="button" class="chip" data-scat="edgy">微辣侵略 (50)</button>
+                  <button type="button" class="chip" data-scat="praise">压迫转柔 (50)</button>
+                </div>
+
+                <!-- 辣度 + 收藏 + 实时检索 -->
+                <div class="spicy-controls-row">
+                  <div class="filter-bar" id="spicy-spice-filter" style="margin-bottom:0;" role="group" aria-label="按辣度或收藏筛选">
+                    <button type="button" class="chip is-active" data-sspice="all">全部辣度</button>
+                    <button type="button" class="chip" data-sspice="1">🌶️ 微甜撩拨</button>
+                    <button type="button" class="chip" data-sspice="2">🌶️🌶️ 轻 S 压迫</button>
+                    <button type="button" class="chip" data-sspice="3">🌶️🌶️🌶️ 微辣侵略</button>
+                    <button type="button" class="chip" data-sspice="fav">⭐ 我的收藏</button>
+                  </div>
+                  <div class="glossary-search-box">
+                    <label for="spicy-search-input" class="visually-hidden">搜索中英文调戏与轻 S 语录</label>
+                    <input type="search" id="spicy-search-input" placeholder="搜索中英文关键词或时机…">
+                  </div>
+                </div>
+
+                <!-- 顶部精选抽句展示台 -->
+                <div id="spicy-spotlight-display" class="cb-qcard-display" style="margin-top:14px;"></div>
+              </section>
+
+              <!-- 100 句卡片网格 -->
+              <div id="spicy-lines-grid" class="spicy-lines-grid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 手机端固定底部导航栏（桌面端自动隐藏，带底部安全区防遮挡） -->
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="手机底部主导航">
+    <button type="button" class="mnav-item is-active" data-view="overview" aria-current="page">
+      <span class="mnav-icon" aria-hidden="true">◈</span>
+      <span class="mnav-label">总览</span>
+    </button>
+    <button type="button" class="mnav-item" data-view="habits">
+      <span class="mnav-icon" aria-hidden="true">✦</span>
+      <span class="mnav-label">修行</span>
+    </button>
+    <button type="button" class="mnav-item" data-view="crossborder">
+      <span class="mnav-icon" aria-hidden="true">✈</span>
+      <span class="mnav-label">跨国</span>
+    </button>
+    <button type="button" class="mnav-item" data-view="boundaries">
+      <span class="mnav-icon" aria-hidden="true">❖</span>
+      <span class="mnav-label">边界</span>
+    </button>
+    <button type="button" class="mnav-item" id="mobile-more-btn" aria-haspopup="dialog" aria-label="展开更多功能与设置">
+      <span class="mnav-icon" aria-hidden="true">☰</span>
+      <span class="mnav-label">更多</span>
+    </button>
+  </nav>
+
+  <!-- 弹窗 0：手机端「更多功能」原生底部抽屉面板 -->
+  <dialog id="mobile-more-dialog" class="modal-dialog mobile-sheet-dialog" closedby="any" aria-labelledby="mobile-more-title">
+    <div class="dialog-header">
+      <h1 id="mobile-more-title" class="dialog-title">全部功能与个人设置</h1>
+      <button type="button" class="icon-close-btn" data-close-dialog="mobile-more-dialog" aria-label="关闭窗口" autofocus>✕</button>
+    </div>
+    <div class="dialog-body mobile-more-body">
+      <!-- 双版本切换同步 -->
+      <div class="mode-switcher" id="mobile-edition-switcher" role="group" aria-label="选择内容版本">
+        <button type="button" class="mode-btn is-active" data-edition="online" aria-pressed="true">纯线上 · 异国</button>
+        <button type="button" class="mode-btn" data-edition="full" aria-pressed="false">全场景 · 含线下</button>
+      </div>
+
+      <!-- 其余核心视图快捷入口 -->
+      <div class="mobile-more-grid">
+        <button type="button" class="mobile-tile-btn" data-mobile-view="guide">
+          <span class="mobile-tile-icon" aria-hidden="true">§</span>
+          <strong>指南与术语</strong>
+          <small>24 节课程 · 100 词闪卡</small>
+        </button>
+        <button type="button" class="mobile-tile-btn" data-mobile-view="journal">
+          <span class="mobile-tile-icon" aria-hidden="true">✎</span>
+          <strong>复盘日志</strong>
+          <small>双曲线趋势 · Markdown</small>
+        </button>
+        <button type="button" class="mobile-tile-btn" data-mobile-view="toolkit">
+          <span class="mobile-tile-icon" aria-hidden="true">⌖</span>
+          <strong>演练与自评</strong>
+          <small>6 副本 · 20 题五维自评</small>
+        </button>
+        <button type="button" class="mobile-tile-btn" data-mobile-view="exam">
+          <span class="mobile-tile-icon" aria-hidden="true">♛</span>
+          <strong>段位认证考</strong>
+          <small>五段位 100 题大考</small>
+        </button>
+      </div>
+
+      <!-- 直达 250 句语录与高频实用操作 -->
+      <button type="button" id="mobile-jump-spicy-btn" class="btn-primary mobile-sheet-full-btn">
+        ✦ 直达 250 句调戏与轻 S 语录库
+      </button>
+
+      <div class="mobile-more-actions">
+        <button type="button" id="mobile-open-sos-btn" class="btn-outline">安全词与安抚速查</button>
+        <button type="button" id="mobile-open-settings-btn" class="btn-outline">主题、PIN 锁与备份</button>
+        <button type="button" id="mobile-open-discreet-btn" class="btn-ghost">进入隐私伪装模式</button>
+        <button type="button" id="mobile-lock-now-btn" class="btn-ghost" hidden>立即锁定手账</button>
+        <button type="button" id="install-app-btn-mobile" class="btn-primary" hidden>安装 Cadence 到手机桌面</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 弹窗 1：全局快捷搜索命令面板（支持 Ctrl+K 呼出，支持轻关闭） -->
+  <dialog id="search-dialog" class="modal-dialog modal-lg" closedby="any" aria-labelledby="search-dialog-title">
+    <div class="dialog-header">
+      <h1 id="search-dialog-title" class="dialog-title">全局搜索手账</h1>
+      <button type="button" class="icon-close-btn" data-close-dialog="search-dialog" aria-label="关闭窗口">✕</button>
+    </div>
+    <div class="dialog-body search-dialog-body">
+      <label for="global-search-input" class="visually-hidden">输入关键词检索指南、话术、边界与日志</label>
+      <input type="search" id="global-search-input" class="global-search-input" autofocus placeholder="输入关键词，例如：安全词、试探、Aftercare、语速、冷淡…">
+      <div id="global-search-results" class="search-results-list"></div>
+    </div>
+  </dialog>
+
+  <!-- 弹窗 2：新建 / 编辑复盘日志 Modal -->
+  <dialog id="journal-dialog" class="modal-dialog modal-lg" closedby="closerequest" aria-labelledby="journal-dialog-title">
+    <div class="dialog-header">
+      <h1 id="journal-dialog-title" class="dialog-title">记录一次实战与情绪复盘</h1>
+      <button type="button" class="icon-close-btn" data-close-dialog="journal-dialog" aria-label="关闭窗口">✕</button>
+    </div>
+    <form id="journal-form" class="dialog-body">
+      <input type="hidden" id="j-edit-id" value="">
+      <div class="form-row">
+        <div class="field">
+          <label for="j-date" class="field-label">日期</label>
+          <input type="date" id="j-date" required>
+        </div>
+        <div class="field">
+          <label for="j-tag" class="field-label">场景分类</label>
+          <select id="j-tag">
+            <option value="日常引领">日常引领</option>
+            <option value="边界协商">边界协商</option>
+            <option value="冲突稳态">冲突稳态</option>
+            <option value="深度亲密">深度亲密</option>
+            <option value="自我觉察">自我觉察</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="j-title" class="field-label">本次主题简述</label>
+        <input type="text" id="j-title" required maxlength="60" data-error="j-title-error" autofocus placeholder="例如：周末全程规划约会，对方明显很放松">
+        <div id="j-title-error" class="error-msg">
+          <span role="img" aria-label="错误">✕</span> 请填写本次复盘的主题简述。
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label for="j-stability" class="field-label">
+            自身情绪稳态打分：<strong id="j-stability-val">8</strong> / 10
+          </label>
+          <input type="range" id="j-stability" min="1" max="10" value="8">
+        </div>
+        <div class="field">
+          <label for="j-energy" class="field-label">
+            自身事后能量水位：<strong id="j-energy-val">7</strong> / 10
+          </label>
+          <input type="range" id="j-energy" min="1" max="10" value="7">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="j-highlight" class="field-label">做得好的瞬间 / 伴侣正向反馈</label>
+        <textarea id="j-highlight" rows="2" placeholder="记录对方放松、信任或给出正向回应的细节…"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="j-reflect" class="field-label">焦虑/控制欲觉察 &amp; 下次优化点</label>
+        <textarea id="j-reflect" rows="2" placeholder="有没有一瞬间急躁、太独断、或者忘了确认对方感受？下次如何微调？"></textarea>
+      </div>
+
+      <fieldset class="checklist-fieldset">
+        <legend class="field-label">Aftercare 事后承托自检（可选勾选）</legend>
+        <div id="j-aftercare-boxes" class="checkbox-grid"></div>
+      </fieldset>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn-ghost" data-close-dialog="journal-dialog">取消</button>
+        <button type="submit" id="j-submit-btn" class="btn-primary">保存复盘记录</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 弹窗 3：安全词与 Aftercare 应急速查卡 -->
+  <dialog id="sos-dialog" class="modal-dialog" closedby="any" aria-labelledby="sos-dialog-title">
+    <div class="dialog-header">
+      <h1 id="sos-dialog-title" class="dialog-title">安全词与 Aftercare 速查急救卡</h1>
+      <button type="button" class="icon-close-btn" data-close-dialog="sos-dialog" aria-label="关闭窗口" autofocus>✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="sos-block">
+        <h2 class="sos-subtitle">1. 当前生效安全词</h2>
+        <div id="sos-safewords-view" class="safeword-pills"></div>
+      </div>
+      <div class="sos-block">
+        <h2 class="sos-subtitle">2. 触发黄灯 / 红灯时的 10 秒黄金法则</h2>
+        <ol id="sos-steps-list" class="sos-steps">
+          <li><strong>立刻归零</strong>：1 秒内停下一切指令与推进动作，彻底撤除压迫感。</li>
+          <li><strong>零扫兴零追问</strong>：微笑、用日常最温和的声音说“停下来了，谢谢你告诉我，我在这儿”。</li>
+          <li><strong>无条件托底</strong>：提供温水、保暖与对方想要的物理距离或拥抱。</li>
+        </ol>
+      </div>
+      <div class="sos-block">
+        <h2 class="sos-subtitle">3. 标准 Aftercare 五步着陆检查</h2>
+        <ul id="sos-aftercare-list" class="sos-checklist"></ul>
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <form method="dialog">
+        <button type="submit" value="ok" class="btn-primary">我知道了</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- 弹窗 4：设置、外观主题、PIN 私密锁屏与数据备份 -->
+  <dialog id="settings-dialog" class="modal-dialog" closedby="any" aria-labelledby="settings-dialog-title">
+    <div class="dialog-header">
+      <h1 id="settings-dialog-title" class="dialog-title">个人设置、隐私锁与数据备份</h1>
+      <button type="button" class="icon-close-btn" data-close-dialog="settings-dialog" aria-label="关闭窗口" autofocus>✕</button>
+    </div>
+    <div class="dialog-body">
+      <section class="settings-section">
+        <h2 class="sos-subtitle">外观主题模式</h2>
+        <p class="card-sub">默认跟随操作系统深浅色偏好，也可在此手动锁定。</p>
+        <div class="theme-radio-group" role="radiogroup" aria-label="外观主题选择">
+          <label class="theme-option">
+            <input type="radio" name="theme-mode" value="system">
+            <span id="theme-system-label">跟随系统 · 浅色</span>
+          </label>
+          <label class="theme-option">
+            <input type="radio" name="theme-mode" value="dark">
+            <span>静奢暗黑（曜石）</span>
+          </label>
+          <label class="theme-option">
+            <input type="radio" name="theme-mode" value="light">
+            <span>暖白羊皮纸</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- 本地 PIN 码锁屏配置（遵循 validate-input-after-interaction） -->
+      <section class="settings-section">
+        <div class="card-head" style="margin-bottom:8px;">
+          <div>
+            <h2 class="sos-subtitle" style="margin:0;">本地私密 PIN 码锁屏</h2>
+            <p class="card-sub" id="pin-status-text">当前状态：未开启（打开网页可直接访问）</p>
+          </div>
+        </div>
+        <form id="pin-setup-form" class="pin-setup-form">
+          <div class="field">
+            <label for="pin-new-input" class="field-label">设置 / 更换 PIN 码</label>
+            <span id="pin-new-hint" class="field-hint">请输入 4 至 6 位纯数字，系统仅在本地保存哈希摘要。</span>
+            <input
+              type="password"
+              id="pin-new-input"
+              inputmode="numeric"
+              autocomplete="new-password"
+              pattern="[0-9]{4,6}"
+              minlength="4"
+              maxlength="6"
+              required
+              aria-describedby="pin-new-hint"
+              data-error="pin-new-error"
+              placeholder="例如：2026"
+            >
+            <div id="pin-new-error" class="error-msg">
+              <span role="img" aria-label="错误">✕</span> 请输入 4 至 6 位纯数字作为本地 PIN 码。
+            </div>
+          </div>
+          <div class="settings-actions">
+            <button type="submit" class="btn-outline btn-sm">启用 / 更新 PIN 锁</button>
+            <button type="button" id="disable-pin-btn" class="btn-ghost btn-sm" hidden>关闭 PIN 锁屏</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="settings-section">
+        <div class="card-head" style="margin-bottom:8px;">
+          <div>
+            <h2 class="sos-subtitle" style="margin:0;">自动热更新与手机桌面 App</h2>
+            <p class="card-sub" id="pwa-status-text">支持有网自动热更新、断网离线全屏运行，所有隐私记录仅留存本机设备。</p>
+          </div>
+          <span id="pwa-status-badge" class="tag-neutral">检测中…</span>
+        </div>
+        <p id="app-version-line" class="card-sub" style="margin:0 0 10px;">内容版本：检测中…</p>
+        <div class="settings-actions" style="margin-bottom:10px;">
+          <button type="button" id="check-update-btn" class="btn-outline btn-sm">检查最新热更新 ↻</button>
+          <button type="button" id="install-app-btn" class="btn-primary btn-sm" hidden>一键安装到主屏幕</button>
+        </div>
+        <p id="install-status" class="card-sub" role="status" style="margin:0 0 8px;"></p>
+        <details class="pwa-help-details">
+          <summary>查看 iPhone / 安卓手动添加到手机桌面步骤</summary>
+          <div class="pwa-help-body">
+            <p><strong>iPhone（Safari 浏览器）：</strong>通过 HTTPS 网址打开本页 → 点击底部「分享 ⎋」图标 → 向下滑动选择「添加到主屏幕」→ 点击右上角「添加」，即可全屏离线运行。</p>
+            <p><strong>安卓手机（Chrome / Edge 浏览器）：</strong>通过 HTTPS 网址打开本页 → 点击右上角「⋮」菜单 → 选择「安装应用」或「添加到主屏幕」，桌面即出现 Cadence 独立图标。</p>
+            <p><strong>提示：</strong>若直接双击本地文件（<code>file://</code>）打开，浏览器处于安全策略不会激活离线安装；部署至免费 HTTPS 静态托管（如 GitHub Pages / Cloudflare Pages）后即可永久离线安装。</p>
+          </div>
+        </details>
+      </section>
+
+      <section class="settings-section">
+        <h2 class="sos-subtitle">本地数据备份与 Markdown 导出</h2>
+        <p class="card-sub">你的所有记录仅存于本机浏览器中。可导出完整 JSON 备份迁移，或导出整洁 Markdown 文档留档。</p>
+        <div class="settings-actions">
+          <button type="button" id="export-data-btn" class="btn-primary">导出 JSON 备份</button>
+          <label class="btn-outline file-upload-btn">
+            <span>从 JSON 恢复</span>
+            <input type="file" id="import-data-input" accept="application/json,.json" hidden>
+          </label>
+          <button type="button" id="settings-export-md-btn" class="btn-outline">导出 Markdown 档案</button>
+        </div>
+      </section>
+
+      <section class="settings-section danger-zone">
+        <h2 class="sos-subtitle">危险操作：重置本地数据</h2>
+        <p class="card-sub">清空所有个人记录并恢复为初始默认模板，操作前请务必先导出备份。</p>
+        <button type="button" id="reset-all-data-btn" class="btn-danger-outline">清空并恢复初始状态</button>
+      </section>
+    </div>
+    <div class="dialog-footer">
+      <form method="dialog">
+        <button type="submit" value="close" class="btn-outline">完成</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- 静默热更新就绪提示条（发现新版本并后台下载完成时出现，点击立即刷新生效） -->
+  <div id="ota-update-banner" class="ota-banner" role="status" aria-live="polite" hidden>
+    <span id="ota-banner-text">发现新版本内容，已准备好热更新</span>
+    <div class="ota-banner-actions">
+      <button type="button" id="ota-reload-btn" class="btn-primary btn-sm">立即刷新生效</button>
+      <button type="button" id="ota-dismiss-btn" class="btn-ghost btn-sm" aria-label="稍后刷新">稍后</button>
+    </div>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="data.js"></script>
+  <script src="online-data.js"></script>
+  <script src="exam-data.js"></script>
+  <script src="glossary-data.js"></script>
+  <script src="crossborder-data.js"></script>
+  <script src="spicy-lines-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+{
+  "version": "2026.11.26.2239",
+  "builtAt": "2026-11-26T14:39:13.162Z",
+  "files": [
+    {
+      "path": "index.html",
+      "sha256": "9b6f547f975a25bb96a58ed9482dca41b4fa33a653fefded7ed5530c56285b46",
+      "size": 97463
+    },
+    {
+      "path": "styles.css",
+      "sha256": "b46fd9f4feca8cb06cce2f8631156c96777f9dd47eefdee5ef453fb4af0b1e3c",
+      "size": 95752
+    },
+    {
+      "path": "app.js",
+      "sha256": "5a189841ba6be6303821e67b4a9d5dfcfdb967e25a4526bbc045c46f9e6483fa",
+      "size": 254102
+    },
+    {
+      "path": "data.js",
+      "sha256": "8d16023641f354621297bb3d80a852c8ea00a5061421131132c7ac9c98b8481e",
+      "size": 97279
+    },
+    {
+      "path": "online-data.js",
+      "sha256": "f9b7fc90f82d707e19f29b8616e5cfc484a4facb60777c3c82fe6e559a902cf0",
+      "size": 52650
+    },
+    {
+      "path": "exam-data.js",
+      "sha256": "81128f46aebbf72c173f6e7035cb3c3596375f7ff4c9fdf048d977ac7467eafe",
+      "size": 91891
+    },
+    {
+      "path": "glossary-data.js",
+      "sha256": "6919d81468df7b6e742f1b902ff0ab062246cd417bbcfaa69e50ff0c631b3cac",
+      "size": 70504
+    },
+    {
+      "path": "crossborder-data.js",
+      "sha256": "d7e426077f8b01f4d6e22c038718d429cc3f08f4fb4bddde9364dc7124d68ae7",
+      "size": 60512
+    },
+    {
+      "path": "spicy-lines-data.js",
+      "sha256": "9592c23eff2a8bd42622cb81198c17e86a19edcca532a74a82cfbbc8beb64016",
+      "size": 95855
+    },
+    {
+      "path": "manifest.webmanifest",
+      "sha256": "917aea5fbbf2632fa5d3267cec4486879b74299b5e2547c4ac880e1f0b7ffc7f",
+      "size": 1640
+    },
+    {
+      "path": "sw.js",
+      "sha256": "ca0c10941ee2fcdd3e3f707ad568ae31245b2429512079f9aac3ca28ac74a8a3",
+      "size": 4259
+    },
+    {
+      "path": "icons/icon-192.png",
+      "sha256": "b0b815fbf60c98fb4b89fb54b597238056fcb14524e27f75dfebfc34ecffd835",
+      "size": 11023
+    },
+    {
+      "path": "icons/icon-512.png",
+      "sha256": "4e0c7513559b1732fb34b50afc09797e624525bb80b484242ad33dbc3018b152",
+      "size": 37168
+    },
+    {
+      "path": "icons/icon-maskable-512.png",
+      "sha256": "559e4397fef73b56541d4de9d89e89ab4f3a3a4f8b101356d4d9f4175aa5d46f",
+      "size": 31315
+    },
+    {
+      "path": "icons/apple-touch-icon.png",
+      "sha256": "de2ebacc0286746f3bab75935d46c865185f0ce9cbb918b5de10d65560f7c899",
+      "size": 8001
+    }
+  ]
+}

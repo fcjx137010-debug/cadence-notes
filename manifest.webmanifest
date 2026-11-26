@@ -1,0 +1,56 @@
+{
+  "id": "./",
+  "name": "Cadence · 个人主导力修习与成长手账",
+  "short_name": "Cadence",
+  "description": "纯本地离线、私密克制的个人主导力修习手账与跨国纯线上伴侣工具（中国 ⇄ 叙利亚）。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#131317",
+  "theme_color": "#131317",
+  "categories": ["lifestyle", "productivity", "education"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "跨国工具 · 中叙双时钟与 250 句语录",
+      "short_name": "跨国工具",
+      "url": "./#crossborder",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "今日日常微主导修行打卡",
+      "short_name": "每日修行",
+      "url": "./#habits",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "五段位 100 题认证考试",
+      "short_name": "段位考试",
+      "url": "./#exam",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
