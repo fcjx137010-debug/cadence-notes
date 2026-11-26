@@ -1666,11 +1666,14 @@
             </label>
             <label class="checkbox-label">
               <input type="checkbox" id="pin-opt-start" checked>
-              <span>每次打开手账时自动锁屏验证 4 位密码</span>
+              <span>每次打开或从后台切回手账时自动锁屏验证 4 位密码</span>
             </label>
           </div>
+          <p id="pin-inline-feedback" class="pin-inline-feedback" role="status" aria-live="polite" hidden></p>
           <div class="settings-actions">
             <button type="submit" class="btn-primary btn-sm">保存并启用 4 位密码</button>
+            <button type="button" id="test-discreet-lock-btn" class="btn-outline btn-sm" hidden>立即进入隐私伪装</button>
+            <button type="button" id="test-pin-lock-btn" class="btn-outline btn-sm" hidden>立即锁屏测试</button>
             <button type="button" id="disable-pin-btn" class="btn-ghost btn-sm" hidden>关闭 4 位密码保护</button>
           </div>
         </form>
@@ -1720,9 +1723,7 @@
       </section>
     </div>
     <div class="dialog-footer">
-      <form method="dialog">
-        <button type="submit" value="close" class="btn-outline">完成</button>
-      </form>
+      <button type="button" id="settings-done-btn" class="btn-outline">完成</button>
     </div>
   </dialog>
 
