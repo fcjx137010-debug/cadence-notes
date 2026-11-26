@@ -15,6 +15,8 @@
   const STORAGE_KEY = "cadence_personal_guide_v1";
   const THEME_STORAGE_KEY = "color-scheme";
   const PIN_STORAGE_KEY = "cadence_pin_hash_v1";
+  const PIN_OPTIONS_KEY = "cadence_pin_opts_v1";
+  const DISCREET_LOCKED_KEY = "cadence_discreet_locked_v1";
 
   // --------------------------------------------------------------------------
   // 基础工具函数
@@ -146,6 +148,53 @@
     } catch (e) {
       return null;
     }
+  }
+
+  function getPinOptions() {
+    const defaults = { lockOnStart: true, lockDiscreetExit: true };
+    try {
+      const raw = localStorage.getItem(PIN_OPTIONS_KEY);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      return {
+        lockOnStart: parsed.lockOnStart !== false,
+        lockDiscreetExit: parsed.lockDiscreetExit !== false
+      };
+    } catch (e) {
+      return defaults;
+    }
+  }
+
+  function savePinOptions(opts) {
+    try {
+      localStorage.setItem(PIN_OPTIONS_KEY, JSON.stringify({
+        lockOnStart: Boolean(opts.lockOnStart),
+        lockDiscreetExit: Boolean(opts.lockDiscreetExit)
+      }));
+    } catch (e) {}
+  }
+
+  function shouldLockDiscreetExit() {
+    return Boolean(getStoredPinHash() && getPinOptions().lockDiscreetExit);
+  }
+
+  function shouldLockOnStart() {
+    return Boolean(getStoredPinHash() && getPinOptions().lockOnStart);
+  }
+
+  function isDiscreetLockedPersisted() {
+    try {
+      return localStorage.getItem(DISCREET_LOCKED_KEY) === "1";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function setDiscreetLockedPersisted(locked) {
+    try {
+      if (locked) localStorage.setItem(DISCREET_LOCKED_KEY, "1");
+      else localStorage.removeItem(DISCREET_LOCKED_KEY);
+    } catch (e) {}
   }
 
   // --------------------------------------------------------------------------
@@ -795,84 +844,290 @@
   }
 
   // --------------------------------------------------------------------------
-  // 本地 PIN 码锁屏逻辑
+  // 本地 4 位数字密码锁屏 & 隐私伪装退出校验逻辑
   // --------------------------------------------------------------------------
+
+  let pinBuffer = "";
+  let pinLockMode = "startup"; // "startup" | "discreet-exit"
+  let pinVerifying = false;
+  let pinErrorTimer = null;
+
+  function renderPinDots(isError) {
+    const dotsWrap = document.getElementById("pin-dots");
+    if (!dotsWrap) return;
+    const dots = dotsWrap.querySelectorAll(".pin-dot");
+    dots.forEach((dot, idx) => {
+      dot.classList.toggle("is-filled", idx < pinBuffer.length);
+      dot.classList.toggle("is-error", Boolean(isError));
+    });
+    dotsWrap.setAttribute("aria-label", `已输入 ${pinBuffer.length} 位密码，共 4 位`);
+  }
+
+  function triggerPinShake() {
+    const dotsWrap = document.getElementById("pin-dots");
+    if (!dotsWrap) return;
+    dotsWrap.classList.remove("is-shaking");
+    void dotsWrap.offsetWidth;
+    dotsWrap.classList.add("is-shaking");
+    setTimeout(() => dotsWrap.classList.remove("is-shaking"), 380);
+  }
 
   function syncPinUI() {
     const hasPin = Boolean(getStoredPinHash());
-    document.getElementById("lock-now-btn").hidden = !hasPin;
+    const opts = getPinOptions();
+
+    const lockBtn = document.getElementById("lock-now-btn");
+    if (lockBtn) lockBtn.hidden = !hasPin;
     const mLockBtn = document.getElementById("mobile-lock-now-btn");
     if (mLockBtn) mLockBtn.hidden = !hasPin;
-    document.getElementById("disable-pin-btn").hidden = !hasPin;
-    document.getElementById("pin-status-text").textContent = hasPin
-      ? "当前状态：已启用本地 PIN 码保护（打开页面或点击“立即锁定”时生效）"
-      : "当前状态：未开启（打开网页可直接访问）";
+    const disableBtn = document.getElementById("disable-pin-btn");
+    if (disableBtn) disableBtn.hidden = !hasPin;
+
+    const optDiscreet = document.getElementById("pin-opt-discreet");
+    const optStart = document.getElementById("pin-opt-start");
+    if (optDiscreet) optDiscreet.checked = opts.lockDiscreetExit;
+    if (optStart) optStart.checked = opts.lockOnStart;
+
+    const activeBadge = document.getElementById("pin-active-badge");
+    if (activeBadge) {
+      activeBadge.className = hasPin ? "tag-sage" : "tag-neutral";
+      activeBadge.textContent = hasPin ? "已开启 4 位密码" : "未开启";
+    }
+
+    const statusText = document.getElementById("pin-status-text");
+    if (statusText) {
+      if (!hasPin) {
+        statusText.textContent = "当前状态：未设置（退出隐私伪装与打开手账无需密码）";
+      } else if (opts.lockDiscreetExit && opts.lockOnStart) {
+        statusText.textContent = "当前状态：已启用 4 位密码（启动锁屏 + 退出隐私伪装均需验证）";
+      } else if (opts.lockDiscreetExit) {
+        statusText.textContent = "当前状态：已启用 4 位密码（退出隐私伪装时需验证）";
+      } else if (opts.lockOnStart) {
+        statusText.textContent = "当前状态：已启用 4 位密码（每次打开手账时需验证）";
+      } else {
+        statusText.textContent = "当前状态：已保存 4 位密码（可点击「立即锁定」手动锁屏）";
+      }
+    }
+
+    // 同步隐私伪装页面的退出按钮文案与提示
+    const exitProtected = shouldLockDiscreetExit();
+    const exitDiscreetBtn = document.getElementById("exit-discreet-btn");
+    if (exitDiscreetBtn) {
+      exitDiscreetBtn.textContent = exitProtected ? "🔒 验证退出" : "返回工作区";
+    }
+    const discreetHint = document.getElementById("discreet-hint-text");
+    if (discreetHint) {
+      discreetHint.textContent = exitProtected
+        ? "已开启 4 位密码保护：点击右上角或双击 Esc 需验证后返回，刷新页面不会绕过。"
+        : "提示：点击右上角按钮或双击 Esc 键返回；建议在设置中开启 4 位退出密码保护。";
+    }
   }
 
-  function showLockScreen() {
+  function hideLockScreen() {
     const overlay = document.getElementById("pin-lock-overlay");
-    overlay.hidden = false;
-    document.getElementById("pin-unlock-error").hidden = true;
-    const inp = document.getElementById("pin-unlock-input");
-    inp.value = "";
-    inp.focus();
+    if (overlay) overlay.hidden = true;
+    clearTimeout(pinErrorTimer);
+    pinBuffer = "";
+    pinVerifying = false;
+    renderPinDots(false);
+    const err = document.getElementById("pin-unlock-error");
+    if (err) err.hidden = true;
+  }
+
+  function showLockScreen(mode) {
+    pinLockMode = mode === "discreet-exit" ? "discreet-exit" : "startup";
+    clearTimeout(pinErrorTimer);
+    pinBuffer = "";
+    pinVerifying = false;
+
+    const badge = document.getElementById("pin-overlay-badge");
+    const title = document.getElementById("pin-overlay-title");
+    const sub = document.getElementById("pin-overlay-sub");
+    const altBtn = document.getElementById("pin-to-discreet-btn");
+
+    if (pinLockMode === "discreet-exit") {
+      if (badge) badge.textContent = "PRIVACY VERIFY";
+      if (title) title.textContent = "验证 4 位隐私密码";
+      if (sub) sub.textContent = "请输入 4 位数字密码以退出专注伪装并回到手账";
+      if (altBtn) altBtn.textContent = "返回专注页";
+    } else {
+      if (badge) badge.textContent = "PRIVATE SANCTUARY";
+      if (title) title.textContent = "CADENCE 手账已锁定";
+      if (sub) sub.textContent = "请输入 4 位私密数字密码以解锁";
+      if (altBtn) altBtn.textContent = "切换伪装";
+    }
+
+    const err = document.getElementById("pin-unlock-error");
+    if (err) err.hidden = true;
+    renderPinDots(false);
+
+    const overlay = document.getElementById("pin-lock-overlay");
+    if (overlay) overlay.hidden = false;
+  }
+
+  async function verifyPinBuffer() {
+    if (pinVerifying || pinBuffer.length !== 4) return;
+    pinVerifying = true;
+    const expected = getStoredPinHash();
+    const enteredHash = await hashPin(pinBuffer);
+    if (enteredHash === expected) {
+      const completedMode = pinLockMode;
+      hideLockScreen();
+      if (completedMode === "discreet-exit") {
+        exitDiscreetUnlocked();
+        showToast("密码验证通过，已返回工作区");
+      } else {
+        showToast("已解锁个人手账");
+      }
+    } else {
+      const err = document.getElementById("pin-unlock-error");
+      if (err) err.hidden = false;
+      renderPinDots(true);
+      triggerPinShake();
+      pinErrorTimer = setTimeout(() => {
+        pinBuffer = "";
+        pinVerifying = false;
+        renderPinDots(false);
+      }, 420);
+    }
+  }
+
+  function appendPinDigit(digit) {
+    if (pinVerifying || pinBuffer.length >= 4) return;
+    if (!/^[0-9]$/.test(digit)) return;
+    const err = document.getElementById("pin-unlock-error");
+    if (err) err.hidden = true;
+    pinBuffer += digit;
+    renderPinDots(false);
+    if (pinBuffer.length === 4) {
+      verifyPinBuffer();
+    }
+  }
+
+  function backspacePin() {
+    if (pinVerifying || !pinBuffer.length) return;
+    pinBuffer = pinBuffer.slice(0, -1);
+    const err = document.getElementById("pin-unlock-error");
+    if (err) err.hidden = true;
+    renderPinDots(false);
+  }
+
+  function clearPinBuffer() {
+    if (pinVerifying) return;
+    pinBuffer = "";
+    const err = document.getElementById("pin-unlock-error");
+    if (err) err.hidden = true;
+    renderPinDots(false);
   }
 
   function initPinSystem() {
     syncPinUI();
-    if (getStoredPinHash()) {
-      showLockScreen();
+
+    // 启动防绕过：若上次停留在带密码保护的隐私伪装模式，刷新或重开 App 仍保持伪装
+    if (isDiscreetLockedPersisted() && shouldLockDiscreetExit()) {
+      toggleDiscreetMode(true);
+    } else if (shouldLockOnStart()) {
+      showLockScreen("startup");
     }
 
-    document.getElementById("lock-now-btn").addEventListener("click", () => {
-      if (getStoredPinHash()) showLockScreen();
+    document.getElementById("lock-now-btn")?.addEventListener("click", () => {
+      if (getStoredPinHash()) showLockScreen("startup");
     });
 
-    document.getElementById("pin-to-discreet-btn").addEventListener("click", () => {
-      toggleDiscreetMode(true);
-    });
-
-    document.getElementById("pin-unlock-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const inp = document.getElementById("pin-unlock-input");
-      const err = document.getElementById("pin-unlock-error");
-      const entered = inp.value.trim();
-      const expected = getStoredPinHash();
-      const enteredHash = await hashPin(entered);
-      if (enteredHash === expected) {
-        document.getElementById("pin-lock-overlay").hidden = true;
-        err.hidden = true;
-        inp.value = "";
-        showToast("已解锁个人手账");
+    document.getElementById("pin-to-discreet-btn")?.addEventListener("click", () => {
+      if (pinLockMode === "discreet-exit") {
+        hideLockScreen();
       } else {
-        err.hidden = false;
-        inp.select();
+        hideLockScreen();
+        toggleDiscreetMode(true);
       }
     });
 
-    document.getElementById("pin-setup-form").addEventListener("submit", async (e) => {
+    // 触控拟态 0-9 数字键盘点击事件
+    document.getElementById("pin-keypad")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button.pin-key");
+      if (!btn) return;
+      if (btn.dataset.digit !== undefined) {
+        appendPinDigit(btn.dataset.digit);
+      } else if (btn.dataset.action === "clear") {
+        clearPinBuffer();
+      } else if (btn.dataset.action === "backspace") {
+        backspacePin();
+      }
+    });
+
+    // 电脑端物理键盘直输 0-9 / Backspace / Delete / Esc
+    document.addEventListener("keydown", (e) => {
+      const overlay = document.getElementById("pin-lock-overlay");
+      if (!overlay || overlay.hidden) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        appendPinDigit(e.key);
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        backspacePin();
+      } else if (e.key === "Delete") {
+        e.preventDefault();
+        clearPinBuffer();
+      } else if (e.key === "Escape" && pinLockMode === "discreet-exit") {
+        e.preventDefault();
+        hideLockScreen();
+      }
+    });
+
+    // 设置弹窗：实时保存两个密码生效场景勾选
+    const syncOptionsFromCheckboxes = () => {
+      const optDiscreet = document.getElementById("pin-opt-discreet");
+      const optStart = document.getElementById("pin-opt-start");
+      savePinOptions({
+        lockDiscreetExit: optDiscreet ? optDiscreet.checked : true,
+        lockOnStart: optStart ? optStart.checked : true
+      });
+      if (!shouldLockDiscreetExit()) {
+        setDiscreetLockedPersisted(false);
+      }
+      syncPinUI();
+      if (getStoredPinHash()) {
+        showToast("4 位密码保护策略已更新");
+      }
+    };
+    document.getElementById("pin-opt-discreet")?.addEventListener("change", syncOptionsFromCheckboxes);
+    document.getElementById("pin-opt-start")?.addEventListener("change", syncOptionsFromCheckboxes);
+
+    // 设置弹窗：保存 4 位数字密码
+    document.getElementById("pin-setup-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const input = document.getElementById("pin-new-input");
-      if (!input.checkValidity()) {
+      const rawPin = input.value.trim();
+      if (!/^\d{4}$/.test(rawPin) || !input.checkValidity()) {
         input.reportValidity();
         return;
       }
-      const hashed = await hashPin(input.value.trim());
+      const hashed = await hashPin(rawPin);
+      const optDiscreet = document.getElementById("pin-opt-discreet");
+      const optStart = document.getElementById("pin-opt-start");
+      const savedOpts = {
+        lockDiscreetExit: optDiscreet ? optDiscreet.checked : true,
+        lockOnStart: optStart ? optStart.checked : true
+      };
       try {
         localStorage.setItem(PIN_STORAGE_KEY, hashed);
       } catch (err) {}
-      input.value = "";
+      savePinOptions(savedOpts);
+      // 调用原生 form.reset() 彻底清除输入框 :user-invalid 脏状态，再回填保护策略勾选
       e.target.reset();
       syncPinUI();
-      showToast("本地 PIN 码私密锁屏已启用");
+      showToast("4 位隐私密码已保存并生效");
     });
 
-    document.getElementById("disable-pin-btn").addEventListener("click", () => {
+    document.getElementById("disable-pin-btn")?.addEventListener("click", () => {
       try {
         localStorage.removeItem(PIN_STORAGE_KEY);
       } catch (err) {}
+      setDiscreetLockedPersisted(false);
       syncPinUI();
-      showToast("已关闭本地 PIN 码锁屏");
+      showToast("已关闭 4 位隐私密码保护");
     });
   }
 
@@ -5111,9 +5366,11 @@
   }
 
   // --------------------------------------------------------------------------
-  // 隐私伪装模式（含番茄钟）
+  // 隐私伪装模式（SVG 进度环番茄钟 + 4 位密码防绕过退出校验）
   // --------------------------------------------------------------------------
 
+  const POMO_RING_CIRCUMFERENCE = 2 * Math.PI * 78;
+  let pomoTotalSeconds = 25 * 60;
   let pomoSeconds = 25 * 60;
   let pomoInterval = null;
   let lastEscTime = 0;
@@ -5121,19 +5378,47 @@
   function renderPomoDisplay() {
     const m = String(Math.floor(pomoSeconds / 60)).padStart(2, "0");
     const s = String(pomoSeconds % 60).padStart(2, "0");
-    document.getElementById("pomo-display").textContent = `${m}:${s}`;
+    const display = document.getElementById("pomo-display");
+    if (display) display.textContent = `${m}:${s}`;
+    const ring = document.getElementById("pomo-ring-progress");
+    if (ring) {
+      const ratio = pomoTotalSeconds > 0 ? pomoSeconds / pomoTotalSeconds : 0;
+      const offset = POMO_RING_CIRCUMFERENCE * (1 - Math.max(0, Math.min(1, ratio)));
+      ring.style.strokeDasharray = POMO_RING_CIRCUMFERENCE.toFixed(2);
+      ring.style.strokeDashoffset = offset.toFixed(2);
+    }
+  }
+
+  function exitDiscreetUnlocked() {
+    const overlay = document.getElementById("discreet-overlay");
+    if (overlay) overlay.hidden = true;
+    setDiscreetLockedPersisted(false);
+    document.title = "Cadence · 个人主导力修习与成长手账";
   }
 
   function toggleDiscreetMode(forceState) {
     const overlay = document.getElementById("discreet-overlay");
+    if (!overlay) return;
     const show = typeof forceState === "boolean" ? forceState : overlay.hidden;
-    overlay.hidden = !show;
-    document.title = show ? "Focus Timer · 专注阅读笔记" : "Cadence · 个人主导力修习与成长手账";
+    if (show) {
+      document.querySelectorAll("dialog[open]").forEach((dlg) => dlg.close("discreet"));
+      hideLockScreen();
+      overlay.hidden = false;
+      document.title = "Focus Timer · 专注阅读笔记";
+      setDiscreetLockedPersisted(shouldLockDiscreetExit());
+      syncPinUI();
+      renderPomoDisplay();
+    } else if (shouldLockDiscreetExit()) {
+      showLockScreen("discreet-exit");
+    } else {
+      exitDiscreetUnlocked();
+    }
   }
 
   function initDiscreetMode() {
-    document.getElementById("enter-discreet-btn").addEventListener("click", () => toggleDiscreetMode(true));
-    document.getElementById("exit-discreet-btn").addEventListener("click", () => toggleDiscreetMode(false));
+    renderPomoDisplay();
+    document.getElementById("enter-discreet-btn")?.addEventListener("click", () => toggleDiscreetMode(true));
+    document.getElementById("exit-discreet-btn")?.addEventListener("click", () => toggleDiscreetMode(false));
 
     document.addEventListener("keydown", (e) => {
       // Ctrl+K / Cmd+K 打开全局搜索（未锁屏、未伪装时）
@@ -5146,6 +5431,7 @@
       }
 
       if (e.key !== "Escape") return;
+      if (!document.getElementById("pin-lock-overlay").hidden) return;
       if (document.querySelector("dialog[open]")) return;
       const now = Date.now();
       if (now - lastEscTime < 420) {
@@ -5157,12 +5443,27 @@
     });
 
     const toggleBtn = document.getElementById("pomo-toggle-btn");
-    toggleBtn.addEventListener("click", () => {
+    // 15 / 25 / 45 分钟时长预设切换
+    document.querySelectorAll("#pomo-presets .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const mins = Number(chip.dataset.mins) || 25;
+        clearInterval(pomoInterval);
+        pomoInterval = null;
+        pomoTotalSeconds = mins * 60;
+        pomoSeconds = pomoTotalSeconds;
+        document.querySelectorAll("#pomo-presets .chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+        if (toggleBtn) toggleBtn.textContent = "开始专注";
+        renderPomoDisplay();
+      });
+    });
+
+    toggleBtn?.addEventListener("click", () => {
       if (pomoInterval) {
         clearInterval(pomoInterval);
         pomoInterval = null;
         toggleBtn.textContent = "继续专注";
       } else {
+        if (pomoSeconds <= 0) pomoSeconds = pomoTotalSeconds;
         toggleBtn.textContent = "暂停";
         pomoInterval = setInterval(() => {
           if (pomoSeconds > 0) {
@@ -5177,11 +5478,11 @@
       }
     });
 
-    document.getElementById("pomo-reset-btn").addEventListener("click", () => {
+    document.getElementById("pomo-reset-btn")?.addEventListener("click", () => {
       clearInterval(pomoInterval);
       pomoInterval = null;
-      pomoSeconds = 25 * 60;
-      toggleBtn.textContent = "开始专注";
+      pomoSeconds = pomoTotalSeconds;
+      if (toggleBtn) toggleBtn.textContent = "开始专注";
       renderPomoDisplay();
     });
   }
@@ -5245,7 +5546,7 @@
     });
     document.getElementById("mobile-lock-now-btn")?.addEventListener("click", () => {
       if (mobileMoreDialog && mobileMoreDialog.open) mobileMoreDialog.close("lock");
-      if (getStoredPinHash()) showLockScreen();
+      if (getStoredPinHash()) showLockScreen("startup");
     });
 
     // 全局搜索
@@ -6006,8 +6307,16 @@
       });
     }
 
-    // 注册安卓物理/手势返回键处理器：逐层关闭弹窗/伪装/考场/子页后再提示双击退出
+    // 注册安卓物理/手势返回键处理器：逐层处理密码层/弹窗/伪装/考场/子页，严禁绕过 4 位密码
     window.__cadenceHandleAndroidBack = function () {
+      const pinOverlay = document.getElementById("pin-lock-overlay");
+      if (pinOverlay && !pinOverlay.hidden) {
+        if (pinLockMode === "discreet-exit") {
+          hideLockScreen();
+          return "handled";
+        }
+        return "exit";
+      }
       const openDialogs = Array.from(document.querySelectorAll("dialog[open]"));
       if (openDialogs.length > 0) {
         openDialogs[openDialogs.length - 1].close("back");

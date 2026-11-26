@@ -194,7 +194,9 @@ body {
 
 body {
   background: var(--bg-page);
-  background-image: radial-gradient(circle at 88% 8%, var(--brand-gold-soft), transparent 42%);
+  background-image:
+    radial-gradient(circle at 88% 6%, var(--brand-gold-soft), transparent 40%),
+    radial-gradient(circle at 10% 92%, color-mix(in srgb, var(--brand-burgundy-soft) 65%, transparent), transparent 42%);
   background-attachment: fixed;
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -362,6 +364,7 @@ body {
 }
 
 .nav-item {
+  position: relative;
   appearance: none;
   border: 1px solid transparent;
   background: transparent;
@@ -387,6 +390,17 @@ body {
   color: var(--text-primary);
   border-color: color-mix(in srgb, var(--brand-burgundy) 32%, transparent);
   font-weight: 600;
+}
+
+.nav-item.is-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand-burgundy);
 }
 
 .nav-icon {
@@ -2923,7 +2937,7 @@ dialog::backdrop {
 }
 
 /* ==========================================================================
-   PIN 码锁屏层、隐私伪装层 & Toast
+   4 位数字密码锁屏层、专注番茄钟伪装层 & Toast
    ========================================================================== */
 
 .pin-overlay,
@@ -2932,13 +2946,24 @@ dialog::backdrop {
   inset: 0;
   z-index: 9998;
   background: var(--bg-page);
+  background-image:
+    radial-gradient(circle at 50% 15%, var(--brand-gold-soft), transparent 55%),
+    radial-gradient(circle at 80% 88%, var(--brand-burgundy-soft), transparent 50%);
   display: grid;
   place-items: center;
-  padding: 20px;
+  padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
 }
 
+/* 4 位密码验证层永远浮于隐私伪装层之上，确保退出伪装时能直接校验 */
 .discreet-overlay {
+  z-index: 9998;
+}
+
+.pin-overlay {
   z-index: 9999;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .pin-overlay[hidden],
@@ -2948,12 +2973,14 @@ dialog::backdrop {
 
 .pin-card,
 .discreet-card {
-  width: min(460px, 100%);
+  width: min(440px, 100%);
   background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  padding: 28px;
-  box-shadow: var(--shadow-soft);
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  padding: 24px 26px;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent),
+    0 24px 56px rgba(0, 0, 0, 0.24);
 }
 
 .pin-head,
@@ -2961,55 +2988,126 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 14px;
 }
 
 .pin-mark {
-  text-align: center;
-  font-size: 32px;
+  display: grid;
+  place-items: center;
   color: var(--brand-gold);
-  margin: 6px 0;
+  margin: 4px 0 8px;
 }
 
 .pin-title {
   margin: 0 0 6px;
   text-align: center;
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: 21px;
+  letter-spacing: 0.04em;
 }
 
 .pin-sub {
   margin: 0 0 18px;
   text-align: center;
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
-.pin-form {
+/* 4 位密码圆点指示器 */
+.pin-dots {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  margin: 6px 0 14px;
+  min-height: 24px;
 }
 
-.pin-input {
-  text-align: center;
-  font-size: 24px;
-  letter-spacing: 0.4em;
-  padding: 12px;
+.pin-dot {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: transparent;
+}
+
+.pin-dot.is-filled {
+  border-color: var(--brand-burgundy);
+  background: var(--brand-burgundy);
+  box-shadow: 0 0 0 4px var(--brand-burgundy-soft);
+}
+
+.pin-dot.is-error {
+  border-color: var(--brand-burgundy-text);
+  background: var(--brand-burgundy-text);
+}
+
+/* 触控拟态 0-9 数字键盘 */
+.pin-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+  max-width: 288px;
+  margin: 14px auto 6px;
+}
+
+.pin-key {
+  appearance: none;
+  min-block-size: 56px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 8%, transparent);
+}
+
+.pin-key:hover {
+  border-color: var(--brand-gold);
+  background: var(--bg-subtle);
+}
+
+.pin-key.is-action {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.pin-key.is-action:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.pin-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
 }
 
 .pin-error {
-  margin: 0;
+  margin: 0 0 6px;
   font-size: 13px;
   color: var(--brand-burgundy-text);
   text-align: center;
+  font-weight: 500;
 }
 
-.pin-submit-btn {
-  width: 100%;
-  padding: 11px;
-}
-
+/* 专注番茄钟伪装页精修（圆形倒计时进度环 + 时长预设） */
 .discreet-badge {
   font-size: 11px;
   letter-spacing: 0.14em;
@@ -3017,24 +3115,70 @@ dialog::backdrop {
   font-weight: 700;
 }
 
+.discreet-exit-btn {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .discreet-title {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: 21px;
 }
 
 .discreet-sub {
-  margin: 0 0 18px;
-  font-size: 13.5px;
+  margin: 0 0 14px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
+.pomo-presets {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.pomo-ring-wrap {
+  position: relative;
+  width: 184px;
+  height: 184px;
+  margin: 4px auto 16px;
+  display: grid;
+  place-items: center;
+}
+
+.pomo-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.pomo-ring-bg {
+  fill: none;
+  stroke: var(--bg-subtle);
+  stroke-width: 7;
+}
+
+.pomo-ring-fg {
+  fill: none;
+  stroke: var(--brand-sage);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 490.09;
+  stroke-dashoffset: 0;
+}
+
 .pomo-display {
+  position: relative;
   font-family: var(--font-serif);
-  font-size: 56px;
+  font-size: 40px;
+  font-weight: 600;
   text-align: center;
-  letter-spacing: 0.06em;
-  margin: 14px 0 18px;
+  letter-spacing: 0.05em;
+  margin: 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3042,7 +3186,7 @@ dialog::backdrop {
   display: flex;
   justify-content: center;
   gap: 12px;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 
 .discreet-hint {
@@ -3050,6 +3194,114 @@ dialog::backdrop {
   font-size: 12px;
   color: var(--text-muted);
   text-align: center;
+}
+
+/* ==========================================================================
+   静奢编辑部全站界面质感与微动效精修
+   ========================================================================== */
+
+.card {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 8%, transparent),
+    var(--shadow-soft);
+}
+
+.quote-banner {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--brand-gold-soft) 55%, var(--bg-surface)) 0%,
+    var(--bg-surface) 60%,
+    color-mix(in srgb, var(--brand-burgundy-soft) 30%, var(--bg-surface)) 100%
+  );
+}
+
+.quote-banner::after {
+  content: "”";
+  position: absolute;
+  right: 18px;
+  bottom: -24px;
+  font-family: var(--font-serif);
+  font-size: 120px;
+  line-height: 1;
+  color: var(--brand-gold);
+  opacity: 0.11;
+  pointer-events: none;
+}
+
+.dual-clock-strip {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--brand-burgundy-soft) 30%, var(--bg-surface)) 0%,
+    var(--bg-surface) 45%,
+    color-mix(in srgb, var(--brand-gold-soft) 28%, var(--bg-surface)) 100%
+  );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes cadenceViewIn {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes pinShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+
+  .view.is-active {
+    animation: cadenceViewIn 0.2s ease-out;
+  }
+
+  .pin-dots.is-shaking {
+    animation: pinShake 0.34s ease-in-out;
+  }
+
+  .pin-dot {
+    transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .pin-dot.is-filled {
+    transform: scale(1.12);
+  }
+
+  .pomo-ring-fg {
+    transition: stroke-dashoffset 0.85s linear;
+  }
+
+  .kpi-card,
+  .exam-tier-card,
+  .spicy-line-card,
+  .cb-date-card,
+  .term-card {
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .kpi-card:hover,
+  .exam-tier-card:hover,
+  .spicy-line-card:hover,
+  .cb-date-card:hover,
+  .term-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-strong);
+  }
+
+  .btn-primary:active,
+  .btn-outline:active,
+  .chip:active,
+  .pin-key:active {
+    transform: scale(0.97);
+  }
 }
 
 .toast {
