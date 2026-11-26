@@ -12,6 +12,7 @@
   const GLOSSARY_DATA = window.CADENCE_GLOSSARY_DATA;
   const CB_DATA = window.CADENCE_CROSSBORDER_DATA;
   const SPICY_DATA = window.CADENCE_SPICY_LINES_DATA;
+  const DYNAMICS_DATA = window.CADENCE_DYNAMICS_DATA;
   const STORAGE_KEY = "cadence_personal_guide_v1";
   const THEME_STORAGE_KEY = "color-scheme";
   const PIN_STORAGE_KEY = "cadence_pin_hash_v1";
@@ -227,6 +228,8 @@
       quoteIndex: 0,
       masteredLessons: {},
       masteredTerms: {},
+      masteredDynamics: {},
+      favoriteDynamics: {},
       lessonNotes: {},
       habits: deepClone(active.habits),
       habitLogs: {},
@@ -296,6 +299,8 @@
         partnerMemo: { ...base.partnerMemo, ...(parsed.partnerMemo || {}) },
         masteredLessons: parsed.masteredLessons || {},
         masteredTerms: parsed.masteredTerms || {},
+        masteredDynamics: parsed.masteredDynamics || {},
+        favoriteDynamics: parsed.favoriteDynamics || {},
         lessonNotes: parsed.lessonNotes || {},
         habitLogs: parsed.habitLogs || {},
         pinnedPersonalities: Array.isArray(parsed.pinnedPersonalities) ? parsed.pinnedPersonalities : [],
@@ -333,6 +338,10 @@
   let flashDeckIds = [];
   let flashIndex = 0;
   let flashFlipped = false;
+  let dynamicsCatFilter = "all";
+  let dynamicsStateFilter = "all";
+  let dynamicsSearchQuery = "";
+  let dynamicsSpotlightId = DYNAMICS_DATA && DYNAMICS_DATA.items.length ? DYNAMICS_DATA.items[0].id : null;
   let habitPackFilter = "all";
   let boundaryStatusFilter = "all";
   let personalityTagFilter = "all";
@@ -2138,6 +2147,234 @@
         ])
       );
     }
+  }
+
+  // --------------------------------------------------------------------------
+  // 渲染：2c. 150 条男女两性博弈知识库（分类、检索、随机精读、内化与收藏）
+  // --------------------------------------------------------------------------
+
+  function getDynamicsCatMeta(catId) {
+    if (!DYNAMICS_DATA) return { id: catId, name: "两性博弈", en: "" };
+    return DYNAMICS_DATA.categories.find((c) => c.id === catId) || { id: catId, name: "两性博弈", en: "" };
+  }
+
+  function getFilteredDynamics() {
+    if (!DYNAMICS_DATA || !Array.isArray(DYNAMICS_DATA.items)) return [];
+    const q = (dynamicsSearchQuery || "").trim().toLowerCase();
+    return DYNAMICS_DATA.items.filter((item) => {
+      if (dynamicsCatFilter !== "all" && item.cat !== dynamicsCatFilter) return false;
+      const isMastered = Boolean(state.masteredDynamics[item.id]);
+      const isFav = Boolean(state.favoriteDynamics[item.id]);
+      if (dynamicsStateFilter === "mastered" && !isMastered) return false;
+      if (dynamicsStateFilter === "unmastered" && isMastered) return false;
+      if (dynamicsStateFilter === "fav" && !isFav) return false;
+      if (q) {
+        const catMeta = getDynamicsCatMeta(item.cat);
+        const hay = `${item.id} ${item.title} ${item.principle} ${item.signal} ${item.move} ${item.trap} ${catMeta.name} ${catMeta.en}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function buildDynamicsCopyText(item) {
+    const catMeta = getDynamicsCatMeta(item.cat);
+    return [
+      `【${catMeta.name}】${item.title}`,
+      `· 底层原理：${item.principle}`,
+      `· 识别信号：${item.signal}`,
+      `· 高位破局：${item.move}`,
+      `· 翻车雷区：${item.trap}`
+    ].join("\n");
+  }
+
+  function renderDynamics() {
+    if (!DYNAMICS_DATA || !Array.isArray(DYNAMICS_DATA.items)) return;
+    const grid = document.getElementById("dynamics-cards-grid");
+    const spotlight = document.getElementById("dynamics-spotlight-display");
+    if (!grid || !spotlight) return;
+
+    const allItems = DYNAMICS_DATA.items;
+    const total = allItems.length;
+    const masteredCnt = allItems.filter((x) => state.masteredDynamics[x.id]).length;
+    const favCnt = allItems.filter((x) => state.favoriteDynamics[x.id]).length;
+    const pct = Math.round((masteredCnt / Math.max(1, total)) * 100);
+
+    const progPill = document.getElementById("dynamics-progress-pill");
+    if (progPill) progPill.textContent = `已内化 ${masteredCnt} / ${total}（${pct}%）`;
+    const favPill = document.getElementById("dynamics-fav-pill");
+    if (favPill) favPill.textContent = `已收藏 ${favCnt} 条`;
+    const progBar = document.getElementById("dynamics-progress-bar");
+    if (progBar) {
+      progBar.max = total;
+      progBar.value = masteredCnt;
+    }
+
+    const filtered = getFilteredDynamics();
+    const countEl = document.getElementById("dynamics-result-count");
+    if (countEl) {
+      countEl.textContent = `当前展示 ${filtered.length} / ${total} 条两性博弈法则`;
+    }
+
+    // 1. 渲染顶部随机 / 精选精读台
+    const spotItem = allItems.find((x) => x.id === dynamicsSpotlightId) || filtered[0] || allItems[0];
+    if (spotItem) {
+      dynamicsSpotlightId = spotItem.id;
+      const spotIdx = allItems.findIndex((x) => x.id === spotItem.id) + 1;
+      const spotCat = getDynamicsCatMeta(spotItem.cat);
+      const spotMastered = Boolean(state.masteredDynamics[spotItem.id]);
+      const spotFav = Boolean(state.favoriteDynamics[spotItem.id]);
+
+      spotlight.innerHTML = "";
+      spotlight.appendChild(
+        el("div", { className: "dynamics-card-head" }, [
+          el("div", { className: "dynamics-meta-left" }, [
+            el("span", { className: "tag-gold", textContent: `精读聚焦 · #${String(spotIdx).padStart(3, "0")}` }),
+            el("span", { className: "tag-neutral", textContent: spotCat.name })
+          ]),
+          el("div", { className: "dynamics-actions", style: "padding-top:0;" }, [
+            el("button", {
+              type: "button",
+              className: `btn-ghost btn-sm${spotFav ? " is-active" : ""}`,
+              textContent: spotFav ? "★ 已收藏" : "☆ 收藏",
+              onClick: () => {
+                state.favoriteDynamics[spotItem.id] = !spotFav;
+                saveState();
+                renderDynamics();
+                showToast(state.favoriteDynamics[spotItem.id] ? "已收藏该条博弈法则" : "已取消收藏");
+              }
+            }),
+            el("button", {
+              type: "button",
+              className: `btn-outline btn-sm preset-toggle-btn${spotMastered ? " is-added" : ""}`,
+              textContent: spotMastered ? "✓ 已内化" : "标为已内化",
+              onClick: () => {
+                state.masteredDynamics[spotItem.id] = !spotMastered;
+                saveState();
+                renderDynamics();
+                showToast(state.masteredDynamics[spotItem.id] ? "已标记为内化掌握" : "已取消内化标记");
+              }
+            }),
+            el("button", {
+              type: "button",
+              className: "btn-ghost btn-sm",
+              textContent: "复制精要",
+              onClick: () => copyPlainText(buildDynamicsCopyText(spotItem), "已复制本条两性博弈精要")
+            })
+          ])
+        ])
+      );
+      spotlight.appendChild(el("h3", { className: "dynamics-title", style: "font-size:18px;", textContent: spotItem.title }));
+      spotlight.appendChild(el("p", { className: "dynamics-principle", textContent: spotItem.principle }));
+      spotlight.appendChild(
+        el("div", { className: "dynamics-blocks" }, [
+          el("div", { className: "dyn-block is-signal" }, [
+            el("strong", { textContent: "常见场景 / 识别信号" }),
+            spotItem.signal
+          ]),
+          el("div", { className: "dyn-block is-move" }, [
+            el("strong", { textContent: "高位破局动作" }),
+            spotItem.move
+          ]),
+          el("div", { className: "dyn-block is-trap" }, [
+            el("strong", { textContent: "新手翻车雷区" }),
+            spotItem.trap
+          ])
+        ])
+      );
+    }
+
+    // 2. 渲染筛选后的知识卡片网格
+    grid.innerHTML = "";
+    if (filtered.length === 0) {
+      grid.appendChild(
+        el("div", {
+          className: "card empty-state",
+          style: "grid-column:1 / -1;",
+          textContent: "当前筛选条件下暂无匹配的博弈法则，试试清空搜索词或切回「全部」。"
+        })
+      );
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    filtered.forEach((item) => {
+      const idx = allItems.findIndex((x) => x.id === item.id) + 1;
+      const catMeta = getDynamicsCatMeta(item.cat);
+      const isMastered = Boolean(state.masteredDynamics[item.id]);
+      const isFav = Boolean(state.favoriteDynamics[item.id]);
+
+      frag.appendChild(
+        el("article", { className: `dynamics-card${isMastered ? " is-mastered" : ""}`, id: `dyn-card-${item.id}` }, [
+          el("div", { className: "dynamics-card-head" }, [
+            el("div", { className: "dynamics-meta-left" }, [
+              el("span", { className: "dynamics-num", textContent: `#${String(idx).padStart(3, "0")}` }),
+              el("span", { className: "tag-neutral", textContent: catMeta.name })
+            ]),
+            el("div", { className: "dynamics-actions", style: "padding-top:0;" }, [
+              el("button", {
+                type: "button",
+                className: "btn-ghost btn-sm",
+                "aria-label": isFav ? "取消收藏" : "收藏本条",
+                textContent: isFav ? "★" : "☆",
+                onClick: () => {
+                  state.favoriteDynamics[item.id] = !isFav;
+                  saveState();
+                  renderDynamics();
+                  showToast(state.favoriteDynamics[item.id] ? "已加入收藏" : "已取消收藏");
+                }
+              }),
+              el("button", {
+                type: "button",
+                className: `btn-outline btn-sm preset-toggle-btn${isMastered ? " is-added" : ""}`,
+                textContent: isMastered ? "✓ 已内化" : "内化",
+                onClick: () => {
+                  state.masteredDynamics[item.id] = !isMastered;
+                  saveState();
+                  renderDynamics();
+                  showToast(state.masteredDynamics[item.id] ? `已内化「${item.title.slice(0, 14)}…」` : "已取消内化标记");
+                }
+              })
+            ])
+          ]),
+          el("h3", { className: "dynamics-title", textContent: item.title }),
+          el("p", { className: "dynamics-principle", textContent: item.principle }),
+          el("div", { className: "dynamics-blocks" }, [
+            el("div", { className: "dyn-block is-signal" }, [
+              el("strong", { textContent: "识别信号" }),
+              item.signal
+            ]),
+            el("div", { className: "dyn-block is-move" }, [
+              el("strong", { textContent: "高位破局" }),
+              item.move
+            ]),
+            el("div", { className: "dyn-block is-trap" }, [
+              el("strong", { textContent: "翻车雷区" }),
+              item.trap
+            ])
+          ]),
+          el("div", { className: "dynamics-actions" }, [
+            el("button", {
+              type: "button",
+              className: "btn-ghost btn-sm",
+              textContent: "设为顶部精读",
+              onClick: () => {
+                dynamicsSpotlightId = item.id;
+                renderDynamics();
+                document.getElementById("dynamics-spotlight-display")?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }
+            }),
+            el("button", {
+              type: "button",
+              className: "btn-ghost btn-sm",
+              textContent: "复制精要",
+              onClick: () => copyPlainText(buildDynamicsCopyText(item), "已复制本条两性博弈精要")
+            })
+          ])
+        ])
+      );
+    });
+    grid.appendChild(frag);
   }
 
   // --------------------------------------------------------------------------
@@ -5209,6 +5446,37 @@
       });
     }
 
+    // 1c. 检索 150 条男女两性博弈知识库
+    if (DYNAMICS_DATA && Array.isArray(DYNAMICS_DATA.items) && q) {
+      DYNAMICS_DATA.items.forEach((item) => {
+        const catMeta = getDynamicsCatMeta(item.cat);
+        const hay = `${item.title} ${item.principle} ${item.signal} ${item.move} ${item.trap} ${catMeta.name} ${catMeta.en} 博弈 两性`.toLowerCase();
+        if (hay.includes(q)) {
+          hits.push({
+            type: `博弈 · ${catMeta.name}`,
+            tagCls: "tag-burgundy",
+            title: item.title,
+            snippet: item.principle.slice(0, 72) + (item.principle.length > 72 ? "…" : ""),
+            onSelect: () => {
+              dynamicsCatFilter = "all";
+              dynamicsStateFilter = "all";
+              dynamicsSearchQuery = "";
+              dynamicsSpotlightId = item.id;
+              const ds = document.getElementById("dynamics-search-input");
+              if (ds) ds.value = "";
+              document.querySelectorAll("#dynamics-cat-filter .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.dcat === "all"));
+              document.querySelectorAll("#dynamics-state-filter .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.dstate === "all"));
+              switchView("guide", () => {
+                activateTab(document.getElementById("gtab-dynamics"), false);
+                renderDynamics();
+                document.getElementById(`dyn-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+              });
+            }
+          });
+        }
+      });
+    }
+
     // 2. 检索 5 个模拟副本
     const scenarios = getSimScenarios();
     scenarios.forEach((sc) => {
@@ -5643,6 +5911,13 @@
         renderSpicyLines();
       });
     });
+    document.getElementById("mobile-jump-dynamics-btn")?.addEventListener("click", () => {
+      if (mobileMoreDialog && mobileMoreDialog.open) mobileMoreDialog.close("nav");
+      switchView("guide", () => {
+        activateTab(document.getElementById("gtab-dynamics"), false);
+        renderDynamics();
+      });
+    });
     document.getElementById("mobile-open-sos-btn")?.addEventListener("click", () => {
       if (mobileMoreDialog && mobileMoreDialog.open) mobileMoreDialog.close("sos");
       document.getElementById("open-sos-btn")?.click();
@@ -5734,6 +6009,43 @@
       glossarySearchQuery = e.target.value;
       if (glossaryMode === "flash") rebuildFlashDeck(false);
       renderGlossary();
+    });
+
+    // 150 条男女两性博弈知识库：分类筛选、状态筛选、搜索与随机抽一则精读
+    document.querySelectorAll("#dynamics-cat-filter .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        dynamicsCatFilter = chip.dataset.dcat;
+        document.querySelectorAll("#dynamics-cat-filter .chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+        renderDynamics();
+      });
+    });
+
+    document.querySelectorAll("#dynamics-state-filter .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        dynamicsStateFilter = chip.dataset.dstate;
+        document.querySelectorAll("#dynamics-state-filter .chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+        renderDynamics();
+      });
+    });
+
+    document.getElementById("dynamics-search-input")?.addEventListener("input", (e) => {
+      dynamicsSearchQuery = e.target.value;
+      renderDynamics();
+    });
+
+    document.getElementById("dynamics-draw-btn")?.addEventListener("click", () => {
+      if (!DYNAMICS_DATA || !DYNAMICS_DATA.items.length) return;
+      const filtered = getFilteredDynamics();
+      const pool = filtered.length ? filtered : DYNAMICS_DATA.items;
+      const unmastered = pool.filter((x) => !state.masteredDynamics[x.id] && x.id !== dynamicsSpotlightId);
+      const others = pool.filter((x) => x.id !== dynamicsSpotlightId);
+      const candidates = unmastered.length ? unmastered : (others.length ? others : pool);
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      if (pick) {
+        dynamicsSpotlightId = pick.id;
+        renderDynamics();
+        showToast(`已为你抽取：「${pick.title.slice(0, 18)}…」`);
+      }
     });
 
     // 闪卡模式下支持按空格键快捷翻面
@@ -6280,6 +6592,7 @@
     renderOverview();
     renderGuide();
     renderGlossary();
+    renderDynamics();
     renderHabits();
     renderBoundaries();
     renderJournals();

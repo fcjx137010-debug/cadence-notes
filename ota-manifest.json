@@ -1,21 +1,21 @@
 {
-  "version": "2026.11.27.0110",
-  "builtAt": "2026-11-26T17:10:55.543Z",
+  "version": "2026.11.27.0125",
+  "builtAt": "2026-11-26T17:25:36.543Z",
   "files": [
     {
       "path": "index.html",
-      "sha256": "95e21e95617f5f056580ca70fe8fe3594941b2620952defc4c74138a42b1f74b",
-      "size": 100709
+      "sha256": "89fc109666fa5e36d44c9f42b39074ac21dfd231f4bcef38987d349da8c39bf3",
+      "size": 105051
     },
     {
       "path": "styles.css",
-      "sha256": "6af1892bf140c3994ee7dfd72f3708293d42f9975570c569927a9ef63cae0739",
-      "size": 103135
+      "sha256": "3284c1a344746320b40952acd638dda8081fa6423a123d5543e2f582482b1c4e",
+      "size": 105956
     },
     {
       "path": "app.js",
-      "sha256": "68d22fb1cf1eeb03c4e73d6908e6782f1e51d7ab56da8cf0a877c85778205dce",
-      "size": 271110
+      "sha256": "b58f886cf03292976d02fc67de15122f427a3f3bd42c1039c1beb4013c36e859",
+      "size": 285417
     },
     {
       "path": "data.js",
@@ -48,14 +48,19 @@
       "size": 95855
     },
     {
+      "path": "dynamics-data.js",
+      "sha256": "711a6edd4c37875259288a60afcd7a1f63a40ff702f294fece4a245e69682810",
+      "size": 118438
+    },
+    {
       "path": "manifest.webmanifest",
       "sha256": "917aea5fbbf2632fa5d3267cec4486879b74299b5e2547c4ac880e1f0b7ffc7f",
       "size": 1640
     },
     {
       "path": "sw.js",
-      "sha256": "649728e2ec23de435acf409d66fe574d3b35389b5b60c0a98649fc98f3e73d68",
-      "size": 4259
+      "sha256": "ca3c71d2e809d4e13d1f5810d97da7dd7b46480744019f8ade271fba552c7d27",
+      "size": 4283
     },
     {
       "path": "icons/icon-192.png",

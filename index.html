@@ -378,12 +378,12 @@
         </section>
       </section>
 
-      <!-- 2. DOM 五维修习指南与核心术语学习 -->
+      <!-- 2. DOM 五维修习指南、核心术语学习与 150 条两性博弈法则 -->
       <section class="view" id="view-guide" aria-labelledby="guide-heading" hidden>
         <header class="view-header">
           <div>
-            <p class="eyebrow">CURRICULUM &amp; GLOSSARY · 24 节指南课程 + 100 词双语术语库</p>
-            <h1 id="guide-heading" class="view-title">系统修习、个人笔记与术语精学</h1>
+            <p class="eyebrow">CURRICULUM, GLOSSARY &amp; DYNAMICS · 24 节课程 + 100 词术语 + 150 条两性博弈</p>
+            <h1 id="guide-heading" class="view-title">系统修习、术语精学与两性博弈法则</h1>
           </div>
           <div class="header-actions">
             <button type="button" id="toggle-all-lessons-btn" class="btn-outline btn-sm" aria-expanded="false">
@@ -394,12 +394,15 @@
         </header>
 
         <div class="tabs-wrapper" data-tabgroup="guide">
-          <div class="tablist" role="tablist" aria-label="指南与术语切换">
+          <div class="tablist" role="tablist" aria-label="指南、术语与两性博弈切换">
             <button type="button" role="tab" id="gtab-lessons" class="tab-btn" aria-selected="true" tabindex="0">
               体系指南课程 (24节)
             </button>
             <button type="button" role="tab" id="gtab-glossary" class="tab-btn" aria-selected="false" tabindex="-1">
               核心术语学习与闪卡 (100词)
+            </button>
+            <button type="button" role="tab" id="gtab-dynamics" class="tab-btn" aria-selected="false" tabindex="-1">
+              两性博弈法则 (150条)
             </button>
           </div>
 
@@ -476,6 +479,60 @@
 
               <!-- B. 翻转闪卡背词台 -->
               <section id="glossary-flashcard-stage" class="card flashcard-stage" hidden></section>
+            </div>
+          </div>
+
+          <!-- Panel 3: 150 条男女两性博弈知识库 -->
+          <div role="tabpanel" aria-labelledby="gtab-dynamics" id="gpanel-dynamics" hidden="until-found">
+            <div class="tabpanel-inner">
+              <section class="card glossary-hero-card">
+                <div class="glossary-hero-top">
+                  <div style="flex:1;min-width:240px;">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+                      <h2 class="card-title">男女两性博弈知识库（150 条深度法则）</h2>
+                      <span id="dynamics-progress-pill" class="tag-sage">已内化 0 / 150（0%）</span>
+                      <span id="dynamics-fav-pill" class="tag-gold">已收藏 0 条</span>
+                    </div>
+                    <p class="card-sub" style="margin:0 0 10px;">覆盖吸引价值、框架测试、依恋情绪、投入窗口、底线止损与跨国线上 6 大模块。清醒识局、有温度主导、拒绝操控与内耗。</p>
+                    <progress id="dynamics-progress-bar" class="brand-progress" max="150" value="0">0%</progress>
+                  </div>
+
+                  <div class="glossary-mode-actions">
+                    <button type="button" id="dynamics-draw-btn" class="btn-primary btn-sm">🎲 随机抽一则精读</button>
+                  </div>
+                </div>
+
+                <!-- 顶部精选 / 随机一则深度精读台 -->
+                <div id="dynamics-spotlight-display" class="dynamics-spotlight"></div>
+
+                <!-- 6 大博弈维度筛选 -->
+                <div class="filter-bar" id="dynamics-cat-filter" style="margin-top:14px;margin-bottom:10px;" role="group" aria-label="按博弈模块筛选">
+                  <button type="button" class="chip is-active" data-dcat="all">全部法则 (150)</button>
+                  <button type="button" class="chip" data-dcat="attraction">吸引与价值 (25)</button>
+                  <button type="button" class="chip" data-dcat="frame">框架与测试 (25)</button>
+                  <button type="button" class="chip" data-dcat="attachment">依恋与情绪 (25)</button>
+                  <button type="button" class="chip" data-dcat="investment">投入与窗口 (25)</button>
+                  <button type="button" class="chip" data-dcat="conflict">底线与止损 (25)</button>
+                  <button type="button" class="chip" data-dcat="longterm">长期与跨国 (25)</button>
+                </div>
+
+                <!-- 状态筛选 + 实时搜索 -->
+                <div class="spicy-controls-row">
+                  <div class="filter-bar" id="dynamics-state-filter" style="margin-bottom:0;" role="group" aria-label="按学习状态筛选博弈法则">
+                    <button type="button" class="chip is-active" data-dstate="all">全部</button>
+                    <button type="button" class="chip" data-dstate="unmastered">待精读</button>
+                    <button type="button" class="chip" data-dstate="mastered">已内化</button>
+                    <button type="button" class="chip" data-dstate="fav">⭐ 我的收藏</button>
+                  </div>
+                  <div class="glossary-search-box">
+                    <label for="dynamics-search-input" class="visually-hidden">搜索 150 条两性博弈法则</label>
+                    <input type="search" id="dynamics-search-input" placeholder="搜索关键词（如：废物测试、推拉、回避、止损、时差…）">
+                  </div>
+                </div>
+                <p id="dynamics-result-count" class="card-sub" style="margin:10px 0 0;">当前展示 150 / 150 条博弈法则</p>
+              </section>
+
+              <div id="dynamics-cards-grid" class="dynamics-grid"></div>
             </div>
           </div>
         </div>
@@ -1454,8 +1511,8 @@
       <div class="mobile-more-grid">
         <button type="button" class="mobile-tile-btn" data-mobile-view="guide">
           <span class="mobile-tile-icon" aria-hidden="true">§</span>
-          <strong>指南与术语</strong>
-          <small>24 节课程 · 100 词闪卡</small>
+          <strong>指南、术语与博弈</strong>
+          <small>24 课程 · 100 词 · 150 博弈</small>
         </button>
         <button type="button" class="mobile-tile-btn" data-mobile-view="journal">
           <span class="mobile-tile-icon" aria-hidden="true">✎</span>
@@ -1474,9 +1531,12 @@
         </button>
       </div>
 
-      <!-- 直达 250 句语录与高频实用操作 -->
+      <!-- 直达 250 句语录与 150 条两性博弈知识库 -->
       <button type="button" id="mobile-jump-spicy-btn" class="btn-primary mobile-sheet-full-btn">
         ✦ 直达 250 句调戏与轻 S 语录库
+      </button>
+      <button type="button" id="mobile-jump-dynamics-btn" class="btn-outline mobile-sheet-full-btn">
+        ♟ 直达 150 条男女两性博弈法则
       </button>
 
       <div class="mobile-more-actions">
@@ -1745,6 +1805,7 @@
   <script src="glossary-data.js"></script>
   <script src="crossborder-data.js"></script>
   <script src="spicy-lines-data.js"></script>
+  <script src="dynamics-data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
