@@ -1420,6 +1420,88 @@ body {
   contain-intrinsic-size: auto none auto 380px;
 }
 
+/* 40 套线上升温小游戏 & 轻主导沉浸互动剧本库 */
+.games-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.games-grid.is-scripts {
+  grid-template-columns: 1fr;
+}
+
+.game-card,
+.script-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 15px 16px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent),
+    var(--shadow-soft);
+}
+
+.game-card:nth-child(n + 5),
+.script-card:nth-child(n + 5) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 360px;
+}
+
+.game-card.is-played,
+.script-card.is-played {
+  border-color: color-mix(in srgb, var(--brand-sage) 55%, transparent);
+  background: color-mix(in srgb, var(--brand-sage-soft) 22%, var(--bg-surface));
+}
+
+.game-rules-text {
+  margin: 0;
+  font-size: calc(12.8px * var(--ts));
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+
+.game-tip-line {
+  margin: 0;
+  font-size: calc(11.8px * var(--ts));
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.script-acts-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.script-act-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--brand-gold);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.script-act-box.is-climax {
+  border-left-color: var(--brand-burgundy);
+}
+
+.script-act-box.is-aftercare {
+  border-left-color: var(--brand-sage);
+}
+
 .rescue-card.is-fav {
   border-color: color-mix(in srgb, var(--brand-gold) 60%, transparent);
 }
@@ -3792,7 +3874,9 @@ dialog::backdrop {
   .cb-date-card,
   .term-card,
   .dynamics-card,
-  .rescue-card {
+  .rescue-card,
+  .game-card,
+  .script-card {
     transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
   }
 
@@ -3802,7 +3886,9 @@ dialog::backdrop {
   .cb-date-card:hover,
   .term-card:hover,
   .dynamics-card:hover,
-  .rescue-card:hover {
+  .rescue-card:hover,
+  .game-card:hover,
+  .script-card:hover {
     transform: translateY(-2px);
     border-color: var(--border-strong);
   }
@@ -5505,6 +5591,8 @@ body {
   .glossary-grid,
   .dynamics-grid,
   .rescue-grid,
+  .games-grid,
+  .script-acts-list,
   .cb-clocks-duo,
   .cb-sched-lines,
   .cb-tips-grid,

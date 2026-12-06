@@ -1202,6 +1202,9 @@
             <button type="button" role="tab" id="cbtab-rescue" class="tab-btn" aria-selected="false" tabindex="-1">
               回复急救 (100)
             </button>
+            <button type="button" role="tab" id="cbtab-games" class="tab-btn" aria-selected="false" tabindex="-1">
+              游戏与剧本 (40)
+            </button>
           </div>
 
           <!-- Panel 1: 中叙双时区同步时钟 + 24小时窗口轴 + 一键预约换算 -->
@@ -1530,6 +1533,58 @@
               <div id="rescue-cards-grid" class="rescue-grid"></div>
             </div>
           </div>
+
+          <!-- Panel 6: 30 套中英双语线上升温小游戏 + 10 套高张力轻主导沉浸互动剧本 -->
+          <div role="tabpanel" aria-labelledby="cbtab-games" id="cbpanel-games" hidden="until-found">
+            <div class="tabpanel-inner">
+              <section class="card spicy-spotlight-card" aria-labelledby="games-studio-title">
+                <div class="card-head">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                      <h2 id="games-studio-title" class="card-title">纯线上升温小游戏 &amp; 互动剧本库（40 套 · 中英双语）</h2>
+                      <span id="games-played-pill" class="tag-sage">已玩过 0 / 40</span>
+                      <span id="games-fav-pill" class="tag-gold">已收藏 0 套</span>
+                    </div>
+                    <p class="card-sub">30 套文字/连麦破冰与轻主导互动小游戏 + 10 套四幕沉浸式轻主导剧本，开局邀约与分幕台词均可一键 Copy EN 直发，连麦永不冷场。</p>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <div class="status-segmented" role="group" aria-label="切换游戏与剧本模式">
+                      <button type="button" id="games-mode-games" class="seg-btn is-active" data-val="yes">30 套小游戏</button>
+                      <button type="button" id="games-mode-scripts" class="seg-btn" data-val="maybe">10 套沉浸剧本</button>
+                    </div>
+                    <button type="button" id="games-draw-btn" class="btn-primary btn-sm">🎲 随机抽一局</button>
+                  </div>
+                </div>
+
+                <!-- 4 大游戏氛围分类（剧本模式下自动隐藏） -->
+                <div class="filter-bar" id="games-cat-filter" role="group" aria-label="按氛围筛选互动小游戏">
+                  <button type="button" class="chip is-active" data-gcat="all">全部游戏 (30)</button>
+                  <button type="button" class="chip" data-gcat="icebreak">破冰与默契 (8)</button>
+                  <button type="button" class="chip" data-gcat="flirt">暧昧与微辣 (8)</button>
+                  <button type="button" class="chip" data-gcat="voice">声控与深夜 (7)</button>
+                  <button type="button" class="chip" data-gcat="dominant">轻主导与奖惩 (7)</button>
+                </div>
+
+                <!-- 状态筛选 + 关键词搜索 -->
+                <div class="spicy-controls-row">
+                  <div class="filter-bar" id="games-state-filter" style="margin-bottom:0;" role="group" aria-label="按打卡或收藏筛选">
+                    <button type="button" class="chip is-active" data-gmstate="all">全部</button>
+                    <button type="button" class="chip" data-gmstate="unplayed">未玩过</button>
+                    <button type="button" class="chip" data-gmstate="fav">⭐ 我的收藏</button>
+                  </div>
+                  <div class="glossary-search-box">
+                    <label for="games-search-input" class="visually-hidden">搜索升温小游戏或互动剧本</label>
+                    <input type="search" id="games-search-input" placeholder="搜索玩法关键词（如：禁词、真心话、声控、导师、航班…）">
+                  </div>
+                </div>
+
+                <!-- 顶部精选/随机今晚主推台 -->
+                <div id="games-spotlight-display" class="dynamics-spotlight"></div>
+              </section>
+
+              <div id="games-cards-grid" class="games-grid"></div>
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -1608,6 +1663,9 @@
       </button>
       <button type="button" id="mobile-jump-rescue-btn" class="btn-outline mobile-sheet-full-btn">
         ⚡ 直达 100 场景高情商回复急救库
+      </button>
+      <button type="button" id="mobile-jump-games-btn" class="btn-outline mobile-sheet-full-btn">
+        🎮 直达 40 套线上升温游戏与互动剧本
       </button>
 
       <div class="mobile-more-actions">
@@ -1974,6 +2032,7 @@
   <script src="spicy-lines-data.js"></script>
   <script src="dynamics-data.js"></script>
   <script src="reply-rescue-data.js"></script>
+  <script src="playbooks-games-data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

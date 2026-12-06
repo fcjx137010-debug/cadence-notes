@@ -14,6 +14,7 @@
   const SPICY_DATA = window.CADENCE_SPICY_LINES_DATA;
   const DYNAMICS_DATA = window.CADENCE_DYNAMICS_DATA;
   const RESCUE_DATA = window.CADENCE_REPLY_RESCUE_DATA;
+  const GAMES_DATA = window.CADENCE_GAMES_DATA;
   const STORAGE_KEY = "cadence_personal_guide_v1";
   const THEME_STORAGE_KEY = "color-scheme";
   const TEXT_SCALE_STORAGE_KEY = "cadence_text_scale";
@@ -264,6 +265,8 @@
       completedDates: {},
       favoriteSpicyLines: {},
       favoriteRescues: {},
+      playedGames: {},
+      favoriteGames: {},
       customLines: [],
       journals: [],
       assessments: []
@@ -319,6 +322,8 @@
         completedDates: parsed.completedDates || {},
         favoriteSpicyLines: parsed.favoriteSpicyLines || {},
         favoriteRescues: parsed.favoriteRescues || {},
+        playedGames: parsed.playedGames || {},
+        favoriteGames: parsed.favoriteGames || {},
         customLines: Array.isArray(parsed.customLines) ? parsed.customLines : [],
         habits: Array.isArray(active.habits) ? active.habits : base.habits,
         boundaries: Array.isArray(active.boundaries) ? active.boundaries : base.boundaries,
@@ -383,6 +388,11 @@
   let rescueSearchQuery = "";
   let rescueDisplayLang = "both"; // "both" | "en" | "zh"
   let rescueSpotlightId = RESCUE_DATA && RESCUE_DATA.items.length ? RESCUE_DATA.items[0].id : null;
+  let gamesMode = "games"; // "games" | "scripts"
+  let gamesCatFilter = "all";
+  let gamesStateFilter = "all";
+  let gamesSearchQuery = "";
+  let gamesSpotlightId = GAMES_DATA && GAMES_DATA.games.length ? GAMES_DATA.games[0].id : null;
   let globalSearchScope = "all"; // "all" | "rescue" | "spicy" | "dynamics" | "pocket" | "guide" | "personal"
   let pocketFilter = "all"; // "all" | "custom" | "rescue" | "spicy" | "dynamics"
   let pocketSearchQuery = "";
@@ -5439,6 +5449,7 @@
     renderVoicePracticeScript();
     renderSpicyLines();
     renderReplyRescues();
+    renderGamesAndScripts();
   }
 
   // --------------------------------------------------------------------------
@@ -5638,6 +5649,248 @@
   }
 
   // --------------------------------------------------------------------------
+  // 渲染：8c. 30 套中英双语线上升温小游戏 + 10 套四幕沉浸式互动剧本
+  // --------------------------------------------------------------------------
+
+  function getGameCatName(catId) {
+    if (!GAMES_DATA) return "线上升温";
+    const found = GAMES_DATA.gameCategories.find((c) => c.id === catId);
+    return found ? found.name : "线上升温";
+  }
+
+  function formatGameSpice(lv) {
+    if (lv === 3) return "🌶️🌶️🌶️ 轻主导张力";
+    if (lv === 2) return "🌶️🌶️ 暧昧升温";
+    return "🌶️ 轻松破冰";
+  }
+
+  function buildFullScriptCopyText(sc) {
+    const lines = [`【沉浸互动剧本】${sc.title}（${sc.vibe}）`, `场景设定：${sc.setup}`, ""];
+    sc.acts.forEach((act) => {
+      lines.push(`▸ ${act.stage}`);
+      lines.push(`EN: ${act.en}`);
+      lines.push(`中文: ${act.zh}`);
+      lines.push("");
+    });
+    return lines.join("\n").trim();
+  }
+
+  function getFilteredGamesOrScripts() {
+    if (!GAMES_DATA) return [];
+    const q = (gamesSearchQuery || "").trim().toLowerCase();
+    const list = gamesMode === "scripts" ? GAMES_DATA.scripts : GAMES_DATA.games;
+    return list.filter((item) => {
+      if (gamesMode === "games" && gamesCatFilter !== "all" && item.cat !== gamesCatFilter) return false;
+      const isPlayed = Boolean(state.playedGames[item.id]);
+      const isFav = Boolean(state.favoriteGames[item.id]);
+      if (gamesStateFilter === "unplayed" && isPlayed) return false;
+      if (gamesStateFilter === "fav" && !isFav) return false;
+      if (q) {
+        const hay = gamesMode === "scripts"
+          ? `${item.title} ${item.vibe} ${item.setup} ${item.acts.map((a) => `${a.stage} ${a.zh} ${a.en}`).join(" ")} 剧本`.toLowerCase()
+          : `${item.title} ${item.mode} ${item.rules} ${item.inviteZh} ${item.inviteEn} ${item.rewardZh} ${item.rewardEn} ${item.tip} ${getGameCatName(item.cat)} 游戏`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderGameCardContent(item, idx, isSpotlight) {
+    const isPlayed = Boolean(state.playedGames[item.id]);
+    const isFav = Boolean(state.favoriteGames[item.id]);
+    return [
+      el("div", { className: "dynamics-card-head" }, [
+        el("div", { className: "dynamics-meta-left" }, [
+          el("span", { className: isSpotlight ? "tag-gold" : "dynamics-num", textContent: isSpotlight ? `🎲 今晚推荐游戏 · #${String(idx).padStart(2, "0")}` : `#${String(idx).padStart(2, "0")}` }),
+          el("span", { className: "tag-neutral", textContent: getGameCatName(item.cat) }),
+          el("span", { className: item.spice === 3 ? "tag-burgundy" : "tag-sage", textContent: formatGameSpice(item.spice) })
+        ]),
+        el("div", { className: "dynamics-actions", style: "padding-top:0;" }, [
+          el("button", {
+            type: "button",
+            className: "btn-ghost btn-sm",
+            textContent: isFav ? "★" : "☆",
+            "aria-label": isFav ? "取消收藏" : "收藏本套游戏",
+            onClick: () => {
+              state.favoriteGames[item.id] = !isFav;
+              saveState();
+              renderGamesAndScripts();
+              showToast(state.favoriteGames[item.id] ? "已收藏至实战口袋" : "已取消收藏");
+            }
+          }),
+          el("button", {
+            type: "button",
+            className: `btn-outline btn-sm preset-toggle-btn${isPlayed ? " is-added" : ""}`,
+            textContent: isPlayed ? "✓ 已玩过" : "打卡已玩",
+            onClick: () => {
+              state.playedGames[item.id] = !isPlayed;
+              saveState();
+              renderGamesAndScripts();
+              showToast(state.playedGames[item.id] ? `已打卡玩过「${item.title}」` : "已取消已玩打卡");
+            }
+          })
+        ])
+      ]),
+      el("h3", { className: "dynamics-title", textContent: item.title }),
+      el("p", { className: "card-sub", style: "margin:0;", textContent: `${item.mode} · 约 ${item.duration}` }),
+      el("p", { className: "game-rules-text", textContent: item.rules }),
+      el("div", { className: "rescue-replies-duo" }, [
+        el("div", { className: "rescue-reply-box" }, [
+          el("div", { className: "rescue-reply-head" }, [
+            el("span", { className: "tag-sage", textContent: "开局邀约词" }),
+            el("div", { className: "rescue-copy-row" }, [
+              el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.inviteEn, "已复制英文开局邀约") }),
+              el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制中文", onClick: () => copyPlainText(item.inviteZh, "已复制中文开局邀约") })
+            ])
+          ]),
+          el("p", { className: "rescue-reply-zh", textContent: item.inviteZh }),
+          el("p", { className: "rescue-reply-en", textContent: item.inviteEn })
+        ]),
+        el("div", { className: "rescue-reply-box is-bold" }, [
+          el("div", { className: "rescue-reply-head" }, [
+            el("span", { className: "tag-burgundy", textContent: "彩蛋奖惩" }),
+            el("div", { className: "rescue-copy-row" }, [
+              el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.rewardEn, "已复制英文奖惩彩蛋") }),
+              el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制中文", onClick: () => copyPlainText(item.rewardZh, "已复制中文奖惩彩蛋") })
+            ])
+          ]),
+          el("p", { className: "rescue-reply-zh", textContent: item.rewardZh }),
+          el("p", { className: "rescue-reply-en", textContent: item.rewardEn })
+        ])
+      ]),
+      el("p", { className: "game-tip-line", textContent: `控场锦囊：${item.tip}` })
+    ];
+  }
+
+  function renderScriptCardContent(sc, idx, isSpotlight) {
+    const isPlayed = Boolean(state.playedGames[sc.id]);
+    const isFav = Boolean(state.favoriteGames[sc.id]);
+    return [
+      el("div", { className: "dynamics-card-head" }, [
+        el("div", { className: "dynamics-meta-left" }, [
+          el("span", { className: isSpotlight ? "tag-gold" : "dynamics-num", textContent: isSpotlight ? `🎭 今晚推荐剧本 · #${String(idx).padStart(2, "0")}` : `剧本 #${String(idx).padStart(2, "0")}` }),
+          el("span", { className: "tag-neutral", textContent: sc.vibe }),
+          el("span", { className: sc.spice === 3 ? "tag-burgundy" : "tag-sage", textContent: formatGameSpice(sc.spice) })
+        ]),
+        el("div", { className: "dynamics-actions", style: "padding-top:0;" }, [
+          el("button", {
+            type: "button",
+            className: "btn-ghost btn-sm",
+            textContent: "复制整本",
+            onClick: () => copyPlainText(buildFullScriptCopyText(sc), `已复制完整剧本《${sc.title}》`)
+          }),
+          el("button", {
+            type: "button",
+            className: "btn-ghost btn-sm",
+            textContent: isFav ? "★" : "☆",
+            "aria-label": isFav ? "取消收藏" : "收藏本套剧本",
+            onClick: () => {
+              state.favoriteGames[sc.id] = !isFav;
+              saveState();
+              renderGamesAndScripts();
+              showToast(state.favoriteGames[sc.id] ? "已收藏至实战口袋" : "已取消收藏");
+            }
+          }),
+          el("button", {
+            type: "button",
+            className: `btn-outline btn-sm preset-toggle-btn${isPlayed ? " is-added" : ""}`,
+            textContent: isPlayed ? "✓ 已演过" : "打卡已演",
+            onClick: () => {
+              state.playedGames[sc.id] = !isPlayed;
+              saveState();
+              renderGamesAndScripts();
+              showToast(state.playedGames[sc.id] ? `已打卡体验《${sc.title}》` : "已取消打卡");
+            }
+          })
+        ])
+      ]),
+      el("h3", { className: "dynamics-title", textContent: `《${sc.title}》` }),
+      el("p", { className: "card-sub", style: "margin:0;", textContent: `约 ${sc.duration} · ${sc.setup}` }),
+      el(
+        "div",
+        { className: "script-acts-list" },
+        sc.acts.map((act, actIdx) => {
+          const actCls = actIdx === 2 ? " is-climax" : actIdx === 3 ? " is-aftercare" : "";
+          return el("div", { className: `script-act-box${actCls}` }, [
+            el("div", { className: "rescue-reply-head" }, [
+              el("span", { className: actIdx === 2 ? "tag-burgundy" : actIdx === 3 ? "tag-sage" : "tag-gold", textContent: act.stage }),
+              el("div", { className: "rescue-copy-row" }, [
+                el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(act.en, `已复制 ${act.stage} 英文台词`) }),
+                el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "中文", onClick: () => copyPlainText(act.zh, `已复制 ${act.stage} 中文台词`) })
+              ])
+            ]),
+            el("p", { className: "rescue-reply-zh", textContent: act.zh }),
+            el("p", { className: "rescue-reply-en", textContent: act.en })
+          ]);
+        })
+      )
+    ];
+  }
+
+  function renderGamesAndScripts() {
+    if (!GAMES_DATA) return;
+    const grid = document.getElementById("games-cards-grid");
+    const spotlight = document.getElementById("games-spotlight-display");
+    if (!grid || !spotlight) return;
+
+    const allCombined = [...GAMES_DATA.games, ...GAMES_DATA.scripts];
+    const totalAll = allCombined.length;
+    const playedCnt = allCombined.filter((x) => state.playedGames[x.id]).length;
+    const favCnt = allCombined.filter((x) => state.favoriteGames[x.id]).length;
+
+    const playedPill = document.getElementById("games-played-pill");
+    if (playedPill) playedPill.textContent = `已玩过 ${playedCnt} / ${totalAll}`;
+    const favPill = document.getElementById("games-fav-pill");
+    if (favPill) favPill.textContent = `已收藏 ${favCnt} 套`;
+
+    document.getElementById("games-mode-games")?.classList.toggle("is-active", gamesMode === "games");
+    document.getElementById("games-mode-scripts")?.classList.toggle("is-active", gamesMode === "scripts");
+    const catBar = document.getElementById("games-cat-filter");
+    if (catBar) catBar.hidden = gamesMode === "scripts";
+
+    const currentPool = gamesMode === "scripts" ? GAMES_DATA.scripts : GAMES_DATA.games;
+    const filtered = getFilteredGamesOrScripts();
+
+    // 1. 顶部今晚推荐聚焦台
+    const spot = currentPool.find((x) => x.id === gamesSpotlightId) || filtered[0] || currentPool[0];
+    if (spot) {
+      gamesSpotlightId = spot.id;
+      const spotIdx = currentPool.findIndex((x) => x.id === spot.id) + 1;
+      spotlight.innerHTML = "";
+      const nodes = gamesMode === "scripts"
+        ? renderScriptCardContent(spot, spotIdx, true)
+        : renderGameCardContent(spot, spotIdx, true);
+      nodes.forEach((n) => spotlight.appendChild(n));
+    }
+
+    // 2. 卡片网格
+    grid.className = `games-grid${gamesMode === "scripts" ? " is-scripts" : ""}`;
+    grid.innerHTML = "";
+    if (filtered.length === 0) {
+      grid.appendChild(
+        el("div", {
+          className: "card empty-state",
+          style: "grid-column:1 / -1;",
+          textContent: "当前筛选条件下暂无匹配的游戏或剧本，试试切回「全部」或清空关键词。"
+        })
+      );
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    filtered.forEach((item) => {
+      const idx = currentPool.findIndex((x) => x.id === item.id) + 1;
+      const isPlayed = Boolean(state.playedGames[item.id]);
+      const cardCls = `${gamesMode === "scripts" ? "script-card" : "game-card"}${isPlayed ? " is-played" : ""}`;
+      const children = gamesMode === "scripts"
+        ? renderScriptCardContent(item, idx, false)
+        : renderGameCardContent(item, idx, false);
+      frag.appendChild(el("article", { className: cardCls, id: `game-card-${item.id}` }, children));
+    });
+    grid.appendChild(frag);
+  }
+
+  // --------------------------------------------------------------------------
   // ★ 我的实战口袋（全站收藏总汇 + 自定义私房话术管理）
   // --------------------------------------------------------------------------
 
@@ -5652,7 +5905,10 @@
     const dynCnt = DYNAMICS_DATA
       ? DYNAMICS_DATA.items.filter((x) => state.favoriteDynamics && state.favoriteDynamics[x.id]).length
       : 0;
-    return { customCnt, rescueCnt, spicyCnt, dynCnt, total: customCnt + rescueCnt + spicyCnt + dynCnt };
+    const gamesCnt = GAMES_DATA
+      ? [...GAMES_DATA.games, ...GAMES_DATA.scripts].filter((x) => state.favoriteGames && state.favoriteGames[x.id]).length
+      : 0;
+    return { customCnt, rescueCnt, spicyCnt, dynCnt, gamesCnt, total: customCnt + rescueCnt + spicyCnt + dynCnt + gamesCnt };
   }
 
   function updatePocketBadges() {
@@ -5671,7 +5927,7 @@
     const c = getPocketCounts();
     updatePocketBadges();
     if (sub) {
-      sub.textContent = `共 ${c.total} 条：私房自建 ${c.customCnt} · 急救收藏 ${c.rescueCnt} · 语录收藏 ${c.spicyCnt} · 博弈收藏 ${c.dynCnt}`;
+      sub.textContent = `共 ${c.total} 条：私房 ${c.customCnt} · 急救 ${c.rescueCnt} · 语录 ${c.spicyCnt} · 博弈 ${c.dynCnt} · 游戏剧本 ${c.gamesCnt}`;
     }
 
     const q = (pocketSearchQuery || "").trim().toLowerCase();
@@ -5813,6 +6069,61 @@
             ])
           );
         });
+
+      // 3b. 已收藏的线上升温游戏与互动剧本
+      if (GAMES_DATA) {
+        [...GAMES_DATA.games, ...GAMES_DATA.scripts]
+          .filter((x) => state.favoriteGames && state.favoriteGames[x.id])
+          .forEach((item) => {
+            const isScript = Boolean(item.acts);
+            const hay = `${item.title} ${item.inviteZh || ""} ${item.inviteEn || ""} ${item.setup || ""} 游戏 剧本`.toLowerCase();
+            if (q && !hay.includes(q)) return;
+            const enCopy = isScript ? item.acts[0].en : item.inviteEn;
+            const zhCopy = isScript ? item.acts[0].zh : item.inviteZh;
+            cards.push(
+              el("article", { className: "pocket-card is-spicy" }, [
+                el("div", { className: "dynamics-card-head" }, [
+                  el("div", { className: "dynamics-meta-left" }, [
+                    el("span", { className: "tag-gold", textContent: isScript ? "收藏剧本" : "收藏游戏" }),
+                    el("span", { className: "tag-neutral", textContent: isScript ? item.vibe : getGameCatName(item.cat) })
+                  ]),
+                  el("button", {
+                    type: "button",
+                    className: "btn-ghost btn-sm",
+                    textContent: "取消收藏",
+                    onClick: () => {
+                      state.favoriteGames[item.id] = false;
+                      saveState();
+                      renderGamesAndScripts();
+                      renderPocketDialog();
+                      showToast("已取消收藏");
+                    }
+                  })
+                ]),
+                el("p", { className: "pocket-card-zh", style: "font-weight:600;", textContent: item.title }),
+                el("p", { className: "pocket-card-note", textContent: zhCopy }),
+                el("div", { className: "rescue-copy-row" }, [
+                  el("button", { type: "button", className: "btn-outline btn-sm", textContent: isScript ? "Copy 开场 EN" : "Copy 邀约 EN", onClick: () => copyPlainText(enCopy, "已复制英文开场话术") }),
+                  el("button", {
+                    type: "button",
+                    className: "btn-ghost btn-sm",
+                    textContent: "打开原卡",
+                    onClick: () => {
+                      document.getElementById("pocket-dialog")?.close("jump");
+                      gamesMode = isScript ? "scripts" : "games";
+                      gamesSpotlightId = item.id;
+                      switchView("crossborder", () => {
+                        activateTab(document.getElementById("cbtab-games"), false);
+                        renderGamesAndScripts();
+                        document.getElementById(`game-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      });
+                    }
+                  })
+                ])
+              ])
+            );
+          });
+      }
     }
 
     // 4. 已收藏的两性博弈法则
@@ -6247,6 +6558,65 @@
       });
     }
 
+    // 4g. 检索 30 套线上升温小游戏 + 10 套沉浸互动剧本（scope: spicy）
+    if (want("spicy") && GAMES_DATA && (q || matchAllWhenScoped("spicy"))) {
+      GAMES_DATA.games.forEach((item) => {
+        const hay = `${item.title} ${item.rules} ${item.inviteZh} ${item.inviteEn} ${item.rewardZh} ${getGameCatName(item.cat)} 游戏 连麦 小游戏`.toLowerCase();
+        if (!q || hay.includes(q)) {
+          hits.push({
+            scope: "spicy",
+            type: `游戏 · ${getGameCatName(item.cat)}`,
+            tagCls: "tag-gold",
+            title: item.title,
+            snippet: item.inviteZh.slice(0, 68) + (item.inviteZh.length > 68 ? "…" : ""),
+            onSelect: () => {
+              gamesMode = "games";
+              gamesCatFilter = "all";
+              gamesStateFilter = "all";
+              gamesSearchQuery = "";
+              gamesSpotlightId = item.id;
+              const gi = document.getElementById("games-search-input");
+              if (gi) gi.value = "";
+              document.querySelectorAll("#games-cat-filter .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.gcat === "all"));
+              document.querySelectorAll("#games-state-filter .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.gmstate === "all"));
+              switchView("crossborder", () => {
+                activateTab(document.getElementById("cbtab-games"), false);
+                renderGamesAndScripts();
+                document.getElementById(`game-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+              });
+            }
+          });
+        }
+      });
+
+      GAMES_DATA.scripts.forEach((sc) => {
+        const hay = `${sc.title} ${sc.vibe} ${sc.setup} ${sc.acts.map((a) => `${a.zh} ${a.en}`).join(" ")} 剧本 角色 互动`.toLowerCase();
+        if (!q || hay.includes(q)) {
+          hits.push({
+            scope: "spicy",
+            type: "沉浸剧本",
+            tagCls: "tag-burgundy",
+            title: `《${sc.title}》`,
+            snippet: `${sc.vibe} · ${sc.setup.slice(0, 56)}`,
+            onSelect: () => {
+              gamesMode = "scripts";
+              gamesStateFilter = "all";
+              gamesSearchQuery = "";
+              gamesSpotlightId = sc.id;
+              const gi = document.getElementById("games-search-input");
+              if (gi) gi.value = "";
+              document.querySelectorAll("#games-state-filter .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.gmstate === "all"));
+              switchView("crossborder", () => {
+                activateTab(document.getElementById("cbtab-games"), false);
+                renderGamesAndScripts();
+                document.getElementById(`game-card-${sc.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+              });
+            }
+          });
+        }
+      });
+    }
+
     // 5. 检索五段位认证考试（scope: guide）
     if (want("guide") && EXAM_DATA && q) {
       EXAM_DATA.tiers.forEach((tier) => {
@@ -6564,6 +6934,13 @@
       switchView("crossborder", () => {
         activateTab(document.getElementById("cbtab-rescue"), false);
         renderReplyRescues();
+      });
+    });
+    document.getElementById("mobile-jump-games-btn")?.addEventListener("click", () => {
+      if (mobileMoreDialog && mobileMoreDialog.open) mobileMoreDialog.close("nav");
+      switchView("crossborder", () => {
+        activateTab(document.getElementById("cbtab-games"), false);
+        renderGamesAndScripts();
       });
     });
     document.getElementById("mobile-open-sos-btn")?.addEventListener("click", () => {
@@ -7259,6 +7636,50 @@
         rescueSpotlightId = pick.id;
         renderReplyRescues();
         showToast("已为你随机抽取一题实战回复演练");
+      }
+    });
+
+    // 40 套线上升温小游戏与互动剧本事件绑定
+    document.getElementById("games-mode-games")?.addEventListener("click", () => {
+      gamesMode = "games";
+      if (GAMES_DATA && GAMES_DATA.games.length) gamesSpotlightId = GAMES_DATA.games[0].id;
+      renderGamesAndScripts();
+    });
+    document.getElementById("games-mode-scripts")?.addEventListener("click", () => {
+      gamesMode = "scripts";
+      if (GAMES_DATA && GAMES_DATA.scripts.length) gamesSpotlightId = GAMES_DATA.scripts[0].id;
+      renderGamesAndScripts();
+    });
+    document.querySelectorAll("#games-cat-filter .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        gamesCatFilter = chip.dataset.gcat;
+        document.querySelectorAll("#games-cat-filter .chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+        renderGamesAndScripts();
+      });
+    });
+    document.querySelectorAll("#games-state-filter .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        gamesStateFilter = chip.dataset.gmstate;
+        document.querySelectorAll("#games-state-filter .chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+        renderGamesAndScripts();
+      });
+    });
+    document.getElementById("games-search-input")?.addEventListener("input", (e) => {
+      gamesSearchQuery = e.target.value;
+      renderGamesAndScripts();
+    });
+    document.getElementById("games-draw-btn")?.addEventListener("click", () => {
+      if (!GAMES_DATA) return;
+      const filtered = getFilteredGamesOrScripts();
+      const pool = filtered.length ? filtered : (gamesMode === "scripts" ? GAMES_DATA.scripts : GAMES_DATA.games);
+      const unplayed = pool.filter((x) => !state.playedGames[x.id] && x.id !== gamesSpotlightId);
+      const others = pool.filter((x) => x.id !== gamesSpotlightId);
+      const candidates = unplayed.length ? unplayed : (others.length ? others : pool);
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      if (pick) {
+        gamesSpotlightId = pick.id;
+        renderGamesAndScripts();
+        showToast(`今晚抽中：「${pick.title}」`);
       }
     });
 

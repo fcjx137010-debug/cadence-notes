@@ -1,21 +1,21 @@
 {
-  "version": "2026.12.06.1434",
-  "builtAt": "2026-12-06T06:34:17.220Z",
+  "version": "2026.12.07.0009",
+  "builtAt": "2026-12-06T16:09:04.678Z",
   "files": [
     {
       "path": "index.html",
-      "sha256": "ceda464f75ccf90b513609b7681f7864d85bb5dbe297f6ba5a9bf737dccafb57",
-      "size": 116007
+      "sha256": "93608430a594899a7933592461b85a45a2e111df7838d01bd0f8b6ec6c69fa2f",
+      "size": 120143
     },
     {
       "path": "styles.css",
-      "sha256": "4cce16c60045f61c96fc85d104643f25e077b3aeea92aff9ccb45826f26a1a8a",
-      "size": 123823
+      "sha256": "d2f886871ec7b16396f39539c9ad5163cc2c37e5df6483e1a03943bbf3085407",
+      "size": 125681
     },
     {
       "path": "app.js",
-      "sha256": "f573ab9a8f1b9f117c96c5edd465b55932cdcc82b154ec35e91d03b828780c46",
-      "size": 321505
+      "sha256": "ed08d40ea83f63da75fac5829a08c8079ea169a6e4a52570c283c01262cb0e48",
+      "size": 342758
     },
     {
       "path": "data.js",
@@ -58,14 +58,19 @@
       "size": 106522
     },
     {
+      "path": "playbooks-games-data.js",
+      "sha256": "d606df3c9075571bff37981fe7272216cd4bbdc2364f38186b69ea186852584e",
+      "size": 60608
+    },
+    {
       "path": "manifest.webmanifest",
       "sha256": "917aea5fbbf2632fa5d3267cec4486879b74299b5e2547c4ac880e1f0b7ffc7f",
       "size": 1640
     },
     {
       "path": "sw.js",
-      "sha256": "662c7b4f7ab8ed49064796bea45e76d3d436780de1242fad620ba1d9c9daa1a7",
-      "size": 4311
+      "sha256": "e9bd08bbc0ae5a84779b1ed710983f1c00fac34a182aec79bd367e0fb4fb8a60",
+      "size": 4342
     },
     {
       "path": "icons/icon-192.png",
