@@ -16,6 +16,7 @@
   const RESCUE_DATA = window.CADENCE_REPLY_RESCUE_DATA;
   const STORAGE_KEY = "cadence_personal_guide_v1";
   const THEME_STORAGE_KEY = "color-scheme";
+  const TEXT_SCALE_STORAGE_KEY = "cadence_text_scale";
   const PIN_STORAGE_KEY = "cadence_pin_hash_v1";
   const PIN_OPTIONS_KEY = "cadence_pin_opts_v1";
   const DISCREET_LOCKED_KEY = "cadence_discreet_locked_v1";
@@ -556,6 +557,20 @@
     }
   }
 
+  function getStoredTextScale() {
+    try {
+      const v = localStorage.getItem(TEXT_SCALE_STORAGE_KEY);
+      return v === "normal" || v === "relaxed" ? v : "compact";
+    } catch (e) {
+      return "compact";
+    }
+  }
+
+  function applyTextScale(scale) {
+    const clean = scale === "normal" || scale === "relaxed" ? scale : "compact";
+    document.documentElement.dataset.textScale = clean;
+  }
+
   function applyThemeMeta(mode) {
     const meta = document.querySelector('meta[name="color-scheme"]');
     if (meta) {
@@ -595,10 +610,15 @@
     if (sysLabel) {
       sysLabel.textContent = darkMediaQuery.matches ? "跟随系统 · 深色" : "跟随系统 · 浅色";
     }
+    const textScale = getStoredTextScale();
+    document.querySelectorAll('input[name="text-scale"]').forEach((r) => {
+      r.checked = r.value === textScale;
+    });
   }
 
   function initThemeSystem() {
     applyThemeMeta(getStoredTheme());
+    applyTextScale(getStoredTextScale());
     syncThemeControls();
     darkMediaQuery.addEventListener("change", () => {
       applyThemeMeta(getStoredTheme());
@@ -607,6 +627,9 @@
     window.addEventListener("storage", (e) => {
       if (e.key === THEME_STORAGE_KEY) {
         applyThemeMeta(getStoredTheme());
+        syncThemeControls();
+      } else if (e.key === TEXT_SCALE_STORAGE_KEY) {
+        applyTextScale(getStoredTextScale());
         syncThemeControls();
       }
     });
@@ -623,6 +646,19 @@
         } catch (err) {}
         applyThemeMeta(val === "system" ? null : val);
         syncThemeControls();
+      });
+    });
+
+    document.querySelectorAll('input[name="text-scale"]').forEach((radio) => {
+      radio.addEventListener("change", (e) => {
+        const val = e.target.value;
+        try {
+          localStorage.setItem(TEXT_SCALE_STORAGE_KEY, val);
+        } catch (err) {}
+        applyTextScale(val);
+        syncThemeControls();
+        const label = val === "compact" ? "精致小字" : val === "relaxed" ? "舒展阅读" : "标准适中";
+        showToast(`已切换为「${label}」字号`);
       });
     });
   }

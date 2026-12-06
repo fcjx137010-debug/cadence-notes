@@ -21,6 +21,8 @@
     try {
       var savedScheme = localStorage.getItem("color-scheme");
       document.querySelector('meta[name="color-scheme"]').content = savedScheme ? savedScheme : "light dark";
+      var savedScale = localStorage.getItem("cadence_text_scale");
+      document.documentElement.dataset.textScale = (savedScale === "normal" || savedScale === "relaxed") ? savedScale : "compact";
     } catch (e) {}
   </script>
   <link rel="stylesheet" href="styles.css">
@@ -1829,6 +1831,25 @@
             <input type="radio" name="theme-mode" value="light">
             <span>暖白羊皮纸</span>
           </label>
+        </div>
+
+        <div class="text-scale-block">
+          <h3 class="field-label" style="margin:14px 0 4px;">阅读字号密度</h3>
+          <p class="card-sub" style="margin:0 0 8px;">默认采用精致小字，一屏展示更清爽；可随时按习惯切换。</p>
+          <div class="theme-radio-group" role="radiogroup" aria-label="阅读字号大小选择">
+            <label class="theme-option">
+              <input type="radio" name="text-scale" value="compact" checked>
+              <span>精致小字（默认）</span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="text-scale" value="normal">
+              <span>标准适中</span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="text-scale" value="relaxed">
+              <span>舒展阅读</span>
+            </label>
+          </div>
         </div>
       </section>
 
