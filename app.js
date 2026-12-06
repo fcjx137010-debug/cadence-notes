@@ -263,6 +263,7 @@
       completedDates: {},
       favoriteSpicyLines: {},
       favoriteRescues: {},
+      customLines: [],
       journals: [],
       assessments: []
     };
@@ -317,6 +318,7 @@
         completedDates: parsed.completedDates || {},
         favoriteSpicyLines: parsed.favoriteSpicyLines || {},
         favoriteRescues: parsed.favoriteRescues || {},
+        customLines: Array.isArray(parsed.customLines) ? parsed.customLines : [],
         habits: Array.isArray(active.habits) ? active.habits : base.habits,
         boundaries: Array.isArray(active.boundaries) ? active.boundaries : base.boundaries,
         transitionStage: active.transitionStage || (edition === "online" ? "oft-1" : "ft-1"),
@@ -380,6 +382,9 @@
   let rescueSearchQuery = "";
   let rescueDisplayLang = "both"; // "both" | "en" | "zh"
   let rescueSpotlightId = RESCUE_DATA && RESCUE_DATA.items.length ? RESCUE_DATA.items[0].id : null;
+  let globalSearchScope = "all"; // "all" | "rescue" | "spicy" | "dynamics" | "pocket" | "guide" | "personal"
+  let pocketFilter = "all"; // "all" | "custom" | "rescue" | "spicy" | "dynamics"
+  let pocketSearchQuery = "";
   let cbVoiceScriptIdx = 0;
   let breatherTimer = null;
   let mediaRecorder = null;
@@ -533,6 +538,7 @@
     } catch (e) {
       showToast("浏览器限制了本地存储，本次修改仅在当前页面有效");
     }
+    updatePocketBadges();
   }
 
   // --------------------------------------------------------------------------
@@ -5596,37 +5602,361 @@
   }
 
   // --------------------------------------------------------------------------
-  // 全局快捷搜索（Ctrl+K）
+  // ★ 我的实战口袋（全站收藏总汇 + 自定义私房话术管理）
+  // --------------------------------------------------------------------------
+
+  function getPocketCounts() {
+    const customCnt = Array.isArray(state.customLines) ? state.customLines.length : 0;
+    const rescueCnt = RESCUE_DATA
+      ? RESCUE_DATA.items.filter((x) => state.favoriteRescues && state.favoriteRescues[x.id]).length
+      : 0;
+    const spicyCnt = SPICY_DATA
+      ? SPICY_DATA.lines.filter((x) => state.favoriteSpicyLines && state.favoriteSpicyLines[x.id]).length
+      : 0;
+    const dynCnt = DYNAMICS_DATA
+      ? DYNAMICS_DATA.items.filter((x) => state.favoriteDynamics && state.favoriteDynamics[x.id]).length
+      : 0;
+    return { customCnt, rescueCnt, spicyCnt, dynCnt, total: customCnt + rescueCnt + spicyCnt + dynCnt };
+  }
+
+  function updatePocketBadges() {
+    const c = getPocketCounts();
+    const sidePill = document.getElementById("pocket-count-pill");
+    if (sidePill) sidePill.textContent = String(c.total);
+    const mobileCnt = document.getElementById("mobile-pocket-count");
+    if (mobileCnt) mobileCnt.textContent = String(c.total);
+  }
+
+  function renderPocketDialog() {
+    const list = document.getElementById("pocket-items-list");
+    const sub = document.getElementById("pocket-summary-sub");
+    if (!list) return;
+
+    const c = getPocketCounts();
+    updatePocketBadges();
+    if (sub) {
+      sub.textContent = `共 ${c.total} 条：私房自建 ${c.customCnt} · 急救收藏 ${c.rescueCnt} · 语录收藏 ${c.spicyCnt} · 博弈收藏 ${c.dynCnt}`;
+    }
+
+    const q = (pocketSearchQuery || "").trim().toLowerCase();
+    const cards = [];
+
+    // 1. 自定义私房话术
+    if (pocketFilter === "all" || pocketFilter === "custom") {
+      (state.customLines || []).forEach((item) => {
+        const hay = `${item.tag} ${item.zh} ${item.en} ${item.note} 私房 自建`.toLowerCase();
+        if (q && !hay.includes(q)) return;
+        const copyBtns = [];
+        if (item.en) {
+          copyBtns.push(el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.en, "已复制英文私房话术") }));
+        }
+        if (item.zh) {
+          copyBtns.push(el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制中文", onClick: () => copyPlainText(item.zh, "已复制中文私房话术") }));
+        }
+        if (item.zh && item.en) {
+          copyBtns.push(el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "双语", onClick: () => copyPlainText(`${item.en}\n${item.zh}`, "已复制双语私房话术") }));
+        }
+        copyBtns.push(
+          el("button", {
+            type: "button",
+            className: "btn-ghost btn-sm",
+            textContent: "删除",
+            onClick: () => {
+              state.customLines = (state.customLines || []).filter((x) => x.id !== item.id);
+              saveState();
+              renderPocketDialog();
+              showToast("已从实战口袋移除该私房话术");
+            }
+          })
+        );
+
+        cards.push(
+          el("article", { className: "pocket-card is-custom" }, [
+            el("div", { className: "dynamics-card-head" }, [
+              el("div", { className: "dynamics-meta-left" }, [
+                el("span", { className: "tag-gold", textContent: "私房自建" }),
+                el("span", { className: "tag-neutral", textContent: item.tag || "专属情话" })
+              ])
+            ]),
+            item.zh ? el("p", { className: "pocket-card-zh", textContent: item.zh }) : null,
+            item.en ? el("p", { className: "pocket-card-en", textContent: item.en }) : null,
+            item.note ? el("p", { className: "pocket-card-note", textContent: `时机备注：${item.note}` }) : null,
+            el("div", { className: "rescue-copy-row" }, copyBtns)
+          ])
+        );
+      });
+    }
+
+    // 2. 已收藏的高情商回复急救
+    if ((pocketFilter === "all" || pocketFilter === "rescue") && RESCUE_DATA) {
+      RESCUE_DATA.items
+        .filter((x) => state.favoriteRescues[x.id])
+        .forEach((item) => {
+          const hay = `${item.sheSaysZh} ${item.sheSaysEn} ${item.replyCalmZh} ${item.replyCalmEn} ${item.replyBoldZh} ${item.replyBoldEn} 急救`.toLowerCase();
+          if (q && !hay.includes(q)) return;
+          cards.push(
+            el("article", { className: "pocket-card is-rescue" }, [
+              el("div", { className: "dynamics-card-head" }, [
+                el("div", { className: "dynamics-meta-left" }, [
+                  el("span", { className: "tag-sage", textContent: "收藏急救" }),
+                  el("span", { className: "tag-neutral", textContent: getRescueCatMeta(item.cat).name })
+                ]),
+                el("button", {
+                  type: "button",
+                  className: "btn-ghost btn-sm",
+                  textContent: "取消收藏",
+                  onClick: () => {
+                    state.favoriteRescues[item.id] = false;
+                    saveState();
+                    renderReplyRescues();
+                    renderPocketDialog();
+                    showToast("已取消收藏");
+                  }
+                })
+              ]),
+              el("p", { className: "pocket-card-zh", style: "font-weight:600;", textContent: `她发来：${item.sheSaysZh}` }),
+              el("p", { className: "pocket-card-note", textContent: `稳重版：${item.replyCalmZh}` }),
+              el("p", { className: "pocket-card-note", textContent: `高位版：${item.replyBoldZh}` }),
+              el("div", { className: "rescue-copy-row" }, [
+                el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy 稳重 EN", onClick: () => copyPlainText(item.replyCalmEn, "已复制稳重版英文回复") }),
+                el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy 高位 EN", onClick: () => copyPlainText(item.replyBoldEn, "已复制高位版英文回复") }),
+                el("button", {
+                  type: "button",
+                  className: "btn-ghost btn-sm",
+                  textContent: "查看原卡",
+                  onClick: () => {
+                    document.getElementById("pocket-dialog")?.close("jump");
+                    rescueSpotlightId = item.id;
+                    switchView("crossborder", () => {
+                      activateTab(document.getElementById("cbtab-rescue"), false);
+                      renderReplyRescues();
+                      document.getElementById(`rescue-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    });
+                  }
+                })
+              ])
+            ])
+          );
+        });
+    }
+
+    // 3. 已收藏的调戏与轻 S 语录
+    if ((pocketFilter === "all" || pocketFilter === "spicy") && SPICY_DATA) {
+      SPICY_DATA.lines
+        .filter((x) => state.favoriteSpicyLines[x.id])
+        .forEach((item) => {
+          const hay = `${item.zh} ${item.en} ${item.cue} 语录`.toLowerCase();
+          if (q && !hay.includes(q)) return;
+          cards.push(
+            el("article", { className: "pocket-card is-spicy" }, [
+              el("div", { className: "dynamics-card-head" }, [
+                el("div", { className: "dynamics-meta-left" }, [
+                  el("span", { className: "tag-burgundy", textContent: "收藏语录" }),
+                  el("span", { className: "tag-neutral", textContent: getSpicyCatMeta(item.cat).name })
+                ]),
+                el("button", {
+                  type: "button",
+                  className: "btn-ghost btn-sm",
+                  textContent: "取消收藏",
+                  onClick: () => {
+                    state.favoriteSpicyLines[item.id] = false;
+                    saveState();
+                    renderSpicyLines();
+                    renderPocketDialog();
+                    showToast("已取消收藏");
+                  }
+                })
+              ]),
+              el("p", { className: "pocket-card-zh", textContent: item.zh }),
+              el("p", { className: "pocket-card-en", textContent: item.en }),
+              el("div", { className: "rescue-copy-row" }, [
+                el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.en, "已复制英文语录") }),
+                el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制中文", onClick: () => copyPlainText(item.zh, "已复制中文语录") }),
+                el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "双语", onClick: () => copyPlainText(`${item.en}\n${item.zh}`, "已复制双语语录") })
+              ])
+            ])
+          );
+        });
+    }
+
+    // 4. 已收藏的两性博弈法则
+    if ((pocketFilter === "all" || pocketFilter === "dynamics") && DYNAMICS_DATA) {
+      DYNAMICS_DATA.items
+        .filter((x) => state.favoriteDynamics[x.id])
+        .forEach((item) => {
+          const hay = `${item.title} ${item.principle} ${item.move} 博弈`.toLowerCase();
+          if (q && !hay.includes(q)) return;
+          cards.push(
+            el("article", { className: "pocket-card is-dynamics" }, [
+              el("div", { className: "dynamics-card-head" }, [
+                el("div", { className: "dynamics-meta-left" }, [
+                  el("span", { className: "tag-neutral", textContent: "收藏博弈" }),
+                  el("span", { className: "tag-gold", textContent: getDynamicsCatMeta(item.cat).name })
+                ]),
+                el("button", {
+                  type: "button",
+                  className: "btn-ghost btn-sm",
+                  textContent: "取消收藏",
+                  onClick: () => {
+                    state.favoriteDynamics[item.id] = false;
+                    saveState();
+                    renderDynamics();
+                    renderPocketDialog();
+                    showToast("已取消收藏");
+                  }
+                })
+              ]),
+              el("p", { className: "pocket-card-zh", style: "font-weight:600;", textContent: item.title }),
+              el("p", { className: "pocket-card-note", textContent: `高位破局：${item.move}` }),
+              el("div", { className: "rescue-copy-row" }, [
+                el("button", { type: "button", className: "btn-outline btn-sm", textContent: "复制精要", onClick: () => copyPlainText(buildDynamicsCopyText(item), "已复制博弈精要") }),
+                el("button", {
+                  type: "button",
+                  className: "btn-ghost btn-sm",
+                  textContent: "查看原卡",
+                  onClick: () => {
+                    document.getElementById("pocket-dialog")?.close("jump");
+                    dynamicsSpotlightId = item.id;
+                    switchView("guide", () => {
+                      activateTab(document.getElementById("gtab-dynamics"), false);
+                      renderDynamics();
+                      document.getElementById(`dyn-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    });
+                  }
+                })
+              ])
+            ])
+          );
+        });
+    }
+
+    list.innerHTML = "";
+    if (cards.length === 0) {
+      list.appendChild(
+        el("div", {
+          className: "empty-state",
+          textContent: c.total === 0
+            ? "口袋还是空的：点击上方「+ 存入一条自定义私房话术」，或在急救库、语录库、博弈法则里点「☆ 收藏」就会自动汇总到这里。"
+            : "当前筛选条件下暂无条目，试试切换上方分类或清空关键词。"
+        })
+      );
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    cards.forEach((node) => frag.appendChild(node));
+    list.appendChild(frag);
+  }
+
+  function openPocketDialog(initialFilter) {
+    const dlg = document.getElementById("pocket-dialog");
+    if (!dlg) return;
+    if (initialFilter) {
+      pocketFilter = initialFilter;
+      document.querySelectorAll("#pocket-filter-bar .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.pfilter === pocketFilter));
+    }
+    const addDetails = document.getElementById("pocket-add-details");
+    if (addDetails) {
+      addDetails.open = getPocketCounts().total === 0;
+    }
+    renderPocketDialog();
+    if (!dlg.open) dlg.showModal();
+  }
+
+  // --------------------------------------------------------------------------
+  // 全局快捷搜索（Ctrl+K · 支持分板块筛选与私房/收藏秒搜）
   // --------------------------------------------------------------------------
 
   function runGlobalSearch(rawQuery) {
     const q = (rawQuery || "").trim().toLowerCase();
     const box = document.getElementById("global-search-results");
+    const metaEl = document.getElementById("global-search-meta");
     box.innerHTML = "";
 
+    const want = (sc) => globalSearchScope === "all" || globalSearchScope === sc;
+    const matchAllWhenScoped = (sc) => !q && globalSearchScope === sc;
     const hits = [];
 
-    // 1. 检索 20 节指南与个人笔记
-    getAllLessonsFlat().forEach((l) => {
-      const note = state.lessonNotes[l.id] || "";
-      const hay = `${l.title} ${l.core} ${l.pitfall} ${l.script} ${l.action} ${note}`.toLowerCase();
-      if (!q || hay.includes(q)) {
-        hits.push({
-          type: "五维指南",
-          tagCls: "tag-gold",
-          title: l.title,
-          snippet: l.core.slice(0, 70) + "…",
-          onSelect: () => jumpToLesson(l.id)
-        });
+    // 0. 检索个人私房话术与全站收藏（scope: pocket）
+    if (want("pocket") && (q || matchAllWhenScoped("pocket"))) {
+      (state.customLines || []).forEach((item) => {
+        const hay = `${item.tag} ${item.zh} ${item.en} ${item.note} 私房 收藏 口袋`.toLowerCase();
+        if (!q || hay.includes(q)) {
+          hits.push({
+            scope: "pocket",
+            type: `私房 · ${item.tag || "专属"}`,
+            tagCls: "tag-gold",
+            title: (item.zh || item.en || "").slice(0, 44),
+            snippet: item.en && item.zh ? item.en.slice(0, 68) : (item.note || "点击打开实战口袋直接复制"),
+            onSelect: () => openPocketDialog("custom")
+          });
+        }
+      });
+      if (matchAllWhenScoped("pocket")) {
+        // 选中「私房与收藏」无关键词时顺带展示所有收藏项
+        if (RESCUE_DATA) {
+          RESCUE_DATA.items.filter((x) => state.favoriteRescues[x.id]).forEach((item) => {
+            hits.push({
+              scope: "pocket",
+              type: "收藏急救",
+              tagCls: "tag-sage",
+              title: item.sheSaysZh.slice(0, 40),
+              snippet: item.replyCalmZh.slice(0, 68),
+              onSelect: () => openPocketDialog("rescue")
+            });
+          });
+        }
+        if (SPICY_DATA) {
+          SPICY_DATA.lines.filter((x) => state.favoriteSpicyLines[x.id]).forEach((item) => {
+            hits.push({
+              scope: "pocket",
+              type: "收藏语录",
+              tagCls: "tag-burgundy",
+              title: item.zh.slice(0, 40),
+              snippet: item.en.slice(0, 68),
+              onSelect: () => openPocketDialog("spicy")
+            });
+          });
+        }
+        if (DYNAMICS_DATA) {
+          DYNAMICS_DATA.items.filter((x) => state.favoriteDynamics[x.id]).forEach((item) => {
+            hits.push({
+              scope: "pocket",
+              type: "收藏博弈",
+              tagCls: "tag-gold",
+              title: item.title,
+              snippet: item.move.slice(0, 68),
+              onSelect: () => openPocketDialog("dynamics")
+            });
+          });
+        }
       }
-    });
+    }
 
-    // 1b. 检索 32 个中英双语核心术语
-    if (GLOSSARY_DATA && q) {
+    // 1. 检索 24 节指南与个人笔记（scope: guide）
+    if (want("guide")) {
+      getAllLessonsFlat().forEach((l) => {
+        const note = state.lessonNotes[l.id] || "";
+        const hay = `${l.title} ${l.core} ${l.pitfall} ${l.script} ${l.action} ${note}`.toLowerCase();
+        if (!q || hay.includes(q)) {
+          hits.push({
+            scope: "guide",
+            type: "五维指南",
+            tagCls: "tag-gold",
+            title: l.title,
+            snippet: l.core.slice(0, 70) + "…",
+            onSelect: () => jumpToLesson(l.id)
+          });
+        }
+      });
+    }
+
+    // 1b. 检索 100 个中英双语核心术语（scope: guide）
+    if (want("guide") && GLOSSARY_DATA && (q || matchAllWhenScoped("guide"))) {
       GLOSSARY_DATA.terms.forEach((t) => {
         const hay = `${t.term} ${t.cn} ${t.brief} ${t.onlineUsage} ${t.misconception} 术语 词典`.toLowerCase();
-        if (hay.includes(q)) {
+        if (!q || hay.includes(q)) {
           hits.push({
+            scope: "guide",
             type: "核心术语",
             tagCls: "tag-gold",
             title: `${t.term} · ${t.cn}`,
@@ -5651,13 +5981,14 @@
       });
     }
 
-    // 1c. 检索 150 条男女两性博弈知识库
-    if (DYNAMICS_DATA && Array.isArray(DYNAMICS_DATA.items) && q) {
+    // 1c. 检索 150 条男女两性博弈知识库（scope: dynamics）
+    if (want("dynamics") && DYNAMICS_DATA && Array.isArray(DYNAMICS_DATA.items) && (q || matchAllWhenScoped("dynamics"))) {
       DYNAMICS_DATA.items.forEach((item) => {
         const catMeta = getDynamicsCatMeta(item.cat);
         const hay = `${item.title} ${item.principle} ${item.signal} ${item.move} ${item.trap} ${catMeta.name} ${catMeta.en} 博弈 两性`.toLowerCase();
-        if (hay.includes(q)) {
+        if (!q || hay.includes(q)) {
           hits.push({
+            scope: "dynamics",
             type: `博弈 · ${catMeta.name}`,
             tagCls: "tag-burgundy",
             title: item.title,
@@ -5817,12 +6148,13 @@
       });
     }
 
-    // 4e. 检索 100 句中英双语调戏与轻 S 气场语录库
-    if (SPICY_DATA && q) {
+    // 4e. 检索 250 句中英双语调戏与轻 S 气场语录库（scope: spicy）
+    if (want("spicy") && SPICY_DATA && (q || matchAllWhenScoped("spicy"))) {
       SPICY_DATA.lines.forEach((item) => {
         const catMeta = getSpicyCatMeta(item.cat);
-        if (`${item.zh} ${item.en} ${item.cue} ${catMeta.name} ${catMeta.en} 调戏 撩拨 强势 脏话 微辣 傲娇 轻s`.toLowerCase().includes(q)) {
+        if (!q || `${item.zh} ${item.en} ${item.cue} ${catMeta.name} ${catMeta.en} 调戏 撩拨 强势 脏话 微辣 傲娇 轻s`.toLowerCase().includes(q)) {
           hits.push({
+            scope: "spicy",
             type: `语录 · ${catMeta.name}`,
             tagCls: item.spice === 3 ? "tag-burgundy" : "tag-gold",
             title: item.zh.slice(0, 42) + (item.zh.length > 42 ? "…" : ""),
@@ -5847,13 +6179,14 @@
       });
     }
 
-    // 4f. 检索 100 场景跨国实战高情商回复急救库
-    if (RESCUE_DATA && Array.isArray(RESCUE_DATA.items) && q) {
+    // 4f. 检索 100 场景跨国实战高情商回复急救库（scope: rescue）
+    if (want("rescue") && RESCUE_DATA && Array.isArray(RESCUE_DATA.items) && (q || matchAllWhenScoped("rescue"))) {
       RESCUE_DATA.items.forEach((item) => {
         const catMeta = getRescueCatMeta(item.cat);
         const hay = `${item.sheSaysZh} ${item.sheSaysEn} ${item.subtext} ${item.avoid} ${item.replyCalmZh} ${item.replyCalmEn} ${item.replyBoldZh} ${item.replyBoldEn} ${catMeta.name} 回复 急救 高情商`.toLowerCase();
-        if (hay.includes(q)) {
+        if (!q || hay.includes(q)) {
           hits.push({
+            scope: "rescue",
             type: `急救 · ${catMeta.name}`,
             tagCls: "tag-sage",
             title: item.sheSaysZh.slice(0, 40) + (item.sheSaysZh.length > 40 ? "…" : ""),
@@ -5878,12 +6211,13 @@
       });
     }
 
-    // 5. 检索五段位认证考试
-    if (EXAM_DATA && q) {
+    // 5. 检索五段位认证考试（scope: guide）
+    if (want("guide") && EXAM_DATA && q) {
       EXAM_DATA.tiers.forEach((tier) => {
         if (`段位考试 ${tier.name} ${tier.tagline}`.toLowerCase().includes(q)) {
           const tierCnt = EXAM_DATA.questions.filter((item) => item.tier === tier.id).length;
           hits.push({
+            scope: "guide",
             type: "段位考试",
             tagCls: "tag-burgundy",
             title: `${tier.name}认证考试（${tierCnt} 题）`,
@@ -5896,11 +6230,12 @@
       });
     }
 
-    // 5. 检索个人边界条款
-    if (q) {
+    // 5b. 检索个人边界条款、修行预设与复盘日志（scope: personal）
+    if (want("personal") && (q || matchAllWhenScoped("personal"))) {
       state.boundaries.forEach((b) => {
-        if (`${b.title} ${b.note} ${b.category}`.toLowerCase().includes(q)) {
+        if (!q || `${b.title} ${b.note} ${b.category} 边界`.toLowerCase().includes(q)) {
           hits.push({
+            scope: "personal",
             type: "边界协议",
             tagCls: "tag-neutral",
             title: b.title,
@@ -5910,12 +6245,12 @@
         }
       });
 
-      // 5. 检索日常微主导修习预设库
       const activePresets = getHabitPresets() || [];
-      if (activePresets.length) {
+      if (activePresets.length && q) {
         activePresets.forEach((pr) => {
           if (`${pr.title} ${pr.detail} ${getPackName(pr.pack)}`.toLowerCase().includes(q)) {
             hits.push({
+              scope: "personal",
               type: "修行预设",
               tagCls: "tag-gold",
               title: pr.title,
@@ -5931,10 +6266,10 @@
         });
       }
 
-      // 6. 检索个人复盘日志
       state.journals.forEach((j) => {
-        if (`${j.title} ${j.highlight} ${j.reflect} ${j.tag}`.toLowerCase().includes(q)) {
+        if (!q || `${j.title} ${j.highlight} ${j.reflect} ${j.tag} 日志 复盘`.toLowerCase().includes(q)) {
           hits.push({
+            scope: "personal",
             type: "复盘日志",
             tagCls: "tag-neutral",
             title: `${j.date} · ${j.title}`,
@@ -5945,9 +6280,35 @@
       });
     }
 
-    const displayHits = q ? hits.slice(0, 18) : hits.slice(0, 8);
+    // 对其它未显式打 scope 的引导项按板块过滤
+    const scopedHits = globalSearchScope === "all"
+      ? hits
+      : hits.filter((h) => (h.scope || "guide") === globalSearchScope);
+
+    const limit = (q || globalSearchScope !== "all") ? 36 : 8;
+    const displayHits = scopedHits.slice(0, limit);
+
+    if (metaEl) {
+      if (!q && globalSearchScope === "all") {
+        metaEl.textContent = "默认推荐 · 输入关键词或切换上方板块，可秒搜全站 800+ 条知识与私房收藏";
+      } else if (scopedHits.length === 0) {
+        metaEl.textContent = "当前板块下未找到匹配条目";
+      } else if (scopedHits.length > limit) {
+        metaEl.textContent = `共命中 ${scopedHits.length} 条，展示前 ${limit} 条（可切换上方板块更精准）`;
+      } else {
+        metaEl.textContent = `共找到 ${scopedHits.length} 条匹配`;
+      }
+    }
+
     if (displayHits.length === 0) {
-      box.appendChild(el("div", { className: "empty-state", textContent: `未找到包含“${rawQuery}”的条目，试试换一个关键词。` }));
+      box.appendChild(
+        el("div", {
+          className: "empty-state",
+          textContent: q
+            ? `当前板块下未找到包含“${rawQuery}”的条目，试试切回「全部板块」或换个关键词。`
+            : "该板块下暂无可展示的个人收藏或记录，先去收藏或添加一条吧。"
+        })
+      );
       return;
     }
 
@@ -5974,6 +6335,8 @@
   function openSearchDialog() {
     const dlg = document.getElementById("search-dialog");
     const inp = document.getElementById("global-search-input");
+    globalSearchScope = "all";
+    document.querySelectorAll("#global-search-scope .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.scope === "all"));
     inp.value = "";
     runGlobalSearch("");
     dlg.showModal();
@@ -6120,6 +6483,12 @@
     });
 
     // 手机端顶部栏、底部导航栏与「更多功能」抽屉事件
+    document.getElementById("open-pocket-btn")?.addEventListener("click", () => openPocketDialog("all"));
+    document.getElementById("mobile-pocket-btn")?.addEventListener("click", () => openPocketDialog("all"));
+    document.getElementById("mobile-open-pocket-btn")?.addEventListener("click", () => {
+      if (mobileMoreDialog && mobileMoreDialog.open) mobileMoreDialog.close("pocket");
+      openPocketDialog("all");
+    });
     document.getElementById("mobile-search-btn")?.addEventListener("click", openSearchDialog);
     document.getElementById("mobile-sos-btn")?.addEventListener("click", () => {
       document.getElementById("open-sos-btn")?.click();
@@ -6178,9 +6547,75 @@
       if (getStoredPinHash()) showLockScreen("startup");
     });
 
-    // 全局搜索
+    // 全局搜索与板块筛选
     document.getElementById("open-search-btn").addEventListener("click", openSearchDialog);
     document.getElementById("global-search-input").addEventListener("input", (e) => runGlobalSearch(e.target.value));
+    document.querySelectorAll("#global-search-scope .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        globalSearchScope = chip.dataset.scope;
+        document.querySelectorAll("#global-search-scope .chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+        runGlobalSearch(document.getElementById("global-search-input")?.value || "");
+      });
+    });
+
+    // ★ 我的实战口袋：筛选、检索与自定义私房话术提交
+    document.querySelectorAll("#pocket-filter-bar .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        pocketFilter = chip.dataset.pfilter;
+        document.querySelectorAll("#pocket-filter-bar .chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+        renderPocketDialog();
+      });
+    });
+    document.getElementById("pocket-search-input")?.addEventListener("input", (e) => {
+      pocketSearchQuery = e.target.value;
+      renderPocketDialog();
+    });
+    document.getElementById("pocket-custom-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const zhInp = document.getElementById("pocket-custom-zh");
+      const enInp = document.getElementById("pocket-custom-en");
+      const noteInp = document.getElementById("pocket-custom-note");
+      const tagSel = document.getElementById("pocket-custom-tag");
+      const zh = (zhInp?.value || "").trim();
+      const en = (enInp?.value || "").trim();
+      if (!zh && !en) {
+        showToast("中文或英文内容请至少填写一项");
+        zhInp?.focus();
+        return;
+      }
+      if (!Array.isArray(state.customLines)) state.customLines = [];
+      state.customLines.unshift({
+        id: uid("cl"),
+        tag: tagSel ? tagSel.value : "专属情话",
+        zh,
+        en,
+        note: (noteInp?.value || "").trim(),
+        createdAt: getLocalDateStr()
+      });
+      saveState();
+      if (zhInp) zhInp.value = "";
+      if (enInp) enInp.value = "";
+      if (noteInp) noteInp.value = "";
+      const addDetails = document.getElementById("pocket-add-details");
+      if (addDetails) addDetails.open = false;
+      renderPocketDialog();
+      showToast("已存入「我的实战口袋」");
+    });
+
+    // 长列表一键回到顶部悬浮按钮
+    const backTopBtn = document.getElementById("back-to-top-btn");
+    const syncBackTopVisibility = () => {
+      if (!backTopBtn) return;
+      const discreet = document.getElementById("discreet-overlay");
+      const pinOverlay = document.getElementById("pin-lock-overlay");
+      const blocked = (discreet && !discreet.hidden) || (pinOverlay && !pinOverlay.hidden);
+      backTopBtn.hidden = blocked || window.scrollY < 480;
+    };
+    window.addEventListener("scroll", syncBackTopVisibility, { passive: true });
+    backTopBtn?.addEventListener("click", () => {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduced ? "instant" : "smooth" });
+    });
 
     // 换一句心法
     document.getElementById("next-quote-btn").addEventListener("click", () => {
@@ -6877,6 +7312,7 @@
 
   function renderAll() {
     renderNavPills();
+    updatePocketBadges();
     renderOverview();
     renderGuide();
     renderGlossary();
@@ -6920,6 +7356,7 @@
           : "已后台同步最新热更新，点击立即刷新生效";
       }
       otaBanner.hidden = false;
+      document.body.classList.add("has-ota-banner");
     }
 
     otaReloadBtn?.addEventListener("click", () => {
@@ -6927,6 +7364,7 @@
     });
     otaDismissBtn?.addEventListener("click", () => {
       if (otaBanner) otaBanner.hidden = true;
+      document.body.classList.remove("has-ota-banner");
     });
 
     // 原生安卓 APK 静默 OTA 回调钩子

@@ -125,6 +125,9 @@
         </button>
       </div>
       <div class="mobile-topbar-actions">
+        <button type="button" id="mobile-pocket-btn" class="mobile-icon-btn is-pocket" aria-label="打开我的实战口袋与私房话术">
+          <span aria-hidden="true">★</span>
+        </button>
         <button type="button" id="mobile-search-btn" class="mobile-icon-btn" aria-label="全局快速搜索">
           <span aria-hidden="true">⌕</span>
         </button>
@@ -212,6 +215,10 @@
       </nav>
 
       <div class="sidebar-footer">
+        <button type="button" id="open-pocket-btn" class="sidebar-action action-pocket">
+          <span>★ 我的实战口袋</span>
+          <span id="pocket-count-pill" class="nav-pill">0</span>
+        </button>
         <button type="button" id="open-sos-btn" class="sidebar-action action-sos">
           <span>安全词与安抚速查</span>
         </button>
@@ -1587,8 +1594,11 @@
         </button>
       </div>
 
-      <!-- 直达 250 句语录与 150 条两性博弈知识库 -->
-      <button type="button" id="mobile-jump-spicy-btn" class="btn-primary mobile-sheet-full-btn">
+      <!-- 直达实战口袋、250 句语录、150 条博弈法则与 100 场景急救库 -->
+      <button type="button" id="mobile-open-pocket-btn" class="btn-primary mobile-sheet-full-btn">
+        ★ 我的实战口袋（收藏总汇 + 私房话术 · <span id="mobile-pocket-count">0</span>）
+      </button>
+      <button type="button" id="mobile-jump-spicy-btn" class="btn-outline mobile-sheet-full-btn">
         ✦ 直达 250 句调戏与轻 S 语录库
       </button>
       <button type="button" id="mobile-jump-dynamics-btn" class="btn-outline mobile-sheet-full-btn">
@@ -1608,16 +1618,90 @@
     </div>
   </dialog>
 
-  <!-- 弹窗 1：全局快捷搜索命令面板（支持 Ctrl+K 呼出，支持轻关闭） -->
+  <!-- 弹窗 1：全局快捷搜索命令面板（支持 Ctrl+K 呼出，支持分板块筛选与轻关闭） -->
   <dialog id="search-dialog" class="modal-dialog modal-lg" closedby="any" aria-labelledby="search-dialog-title">
     <div class="dialog-header">
       <h1 id="search-dialog-title" class="dialog-title">全局搜索手账</h1>
       <button type="button" class="icon-close-btn" data-close-dialog="search-dialog" aria-label="关闭窗口">✕</button>
     </div>
     <div class="dialog-body search-dialog-body">
-      <label for="global-search-input" class="visually-hidden">输入关键词检索指南、话术、边界与日志</label>
-      <input type="search" id="global-search-input" class="global-search-input" autofocus placeholder="输入关键词，例如：安全词、试探、Aftercare、语速、冷淡…">
+      <label for="global-search-input" class="visually-hidden">输入关键词检索指南、话术、急救、博弈法则、收藏与日志</label>
+      <input type="search" id="global-search-input" class="global-search-input" autofocus placeholder="输入关键词，例如：已读、自拍、废物测试、安全词、冷淡、Aftercare…">
+      <div class="search-scope-bar" id="global-search-scope" role="group" aria-label="按板块筛选搜索结果">
+        <button type="button" class="chip is-active" data-scope="all">全部板块</button>
+        <button type="button" class="chip" data-scope="rescue">回复急救</button>
+        <button type="button" class="chip" data-scope="spicy">调戏语录</button>
+        <button type="button" class="chip" data-scope="dynamics">博弈法则</button>
+        <button type="button" class="chip" data-scope="pocket">私房与收藏</button>
+        <button type="button" class="chip" data-scope="guide">指南与术语</button>
+        <button type="button" class="chip" data-scope="personal">日志与边界</button>
+      </div>
+      <p id="global-search-meta" class="search-meta-line">默认推荐 · 输入关键词可检索全站 800+ 条知识与私房收藏</p>
       <div id="global-search-results" class="search-results-list"></div>
+    </div>
+  </dialog>
+
+  <!-- 弹窗 1b：★ 我的实战口袋（全站收藏总汇 + 自定义私房话术一键复制） -->
+  <dialog id="pocket-dialog" class="modal-dialog modal-lg" closedby="any" aria-labelledby="pocket-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="pocket-dialog-title" class="dialog-title">★ 我的实战口袋</h1>
+        <p id="pocket-summary-sub" class="card-sub" style="margin:2px 0 0;">汇总全部收藏急救、常用语录、博弈法则与自定义私房话术</p>
+      </div>
+      <button type="button" class="icon-close-btn" data-close-dialog="pocket-dialog" aria-label="关闭窗口">✕</button>
+    </div>
+    <div class="dialog-body pocket-dialog-body">
+      <!-- 折叠添加自定义私房话术 -->
+      <details class="pocket-add-details" id="pocket-add-details">
+        <summary>+ 存入一条自定义私房话术 / 她的专属称呼与梗</summary>
+        <form id="pocket-custom-form" class="pocket-custom-form">
+          <div class="form-row">
+            <div class="field field-sm">
+              <label for="pocket-custom-tag" class="field-label">场景标签</label>
+              <select id="pocket-custom-tag">
+                <option value="专属情话">专属情话</option>
+                <option value="日常调情">日常调情</option>
+                <option value="温柔安抚">温柔安抚</option>
+                <option value="轻 S 气场">轻 S 气场</option>
+                <option value="跨国双语">跨国双语</option>
+                <option value="她的专属梗">她的专属梗</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pocket-custom-note" class="field-label">适用时机 / 备注（可选）</label>
+              <input type="text" id="pocket-custom-note" maxlength="60" placeholder="例如：她撒娇或晚安前发">
+            </div>
+          </div>
+          <div class="field">
+            <label for="pocket-custom-zh" class="field-label">中文内容（与英文至少填一项）</label>
+            <textarea id="pocket-custom-zh" rows="2" maxlength="240" placeholder="写下你想随时一键发送的中文话术、昵称或哄人金句…"></textarea>
+          </div>
+          <div class="field">
+            <label for="pocket-custom-en" class="field-label">English（选填，方便直接发给她）</label>
+            <textarea id="pocket-custom-en" rows="2" maxlength="280" placeholder="Optional English version for one-tap copy…"></textarea>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary btn-sm">存入我的实战口袋</button>
+          </div>
+        </form>
+      </details>
+
+      <!-- 口袋分类筛选 + 实时搜索 -->
+      <div class="pocket-toolbar">
+        <div class="search-scope-bar" id="pocket-filter-bar" role="group" aria-label="筛选口袋内容">
+          <button type="button" class="chip is-active" data-pfilter="all">全部</button>
+          <button type="button" class="chip" data-pfilter="custom">私房自建</button>
+          <button type="button" class="chip" data-pfilter="rescue">收藏急救</button>
+          <button type="button" class="chip" data-pfilter="spicy">收藏语录</button>
+          <button type="button" class="chip" data-pfilter="dynamics">收藏博弈</button>
+        </div>
+        <div class="glossary-search-box" style="width:100%;">
+          <label for="pocket-search-input" class="visually-hidden">搜索口袋内的话术与收藏</label>
+          <input type="search" id="pocket-search-input" placeholder="搜口袋里的私房话术或收藏关键词…">
+        </div>
+      </div>
+
+      <div id="pocket-items-list" class="pocket-items-list"></div>
     </div>
   </dialog>
 
@@ -1854,6 +1938,9 @@
       <button type="button" id="ota-dismiss-btn" class="btn-ghost btn-sm" aria-label="稍后刷新">稍后</button>
     </div>
   </div>
+
+  <!-- 长列表一键回到顶部悬浮按钮 -->
+  <button type="button" id="back-to-top-btn" class="back-to-top-btn" aria-label="回到页面顶部" title="回到顶部" hidden>↑</button>
 
   <!-- 轻提示 Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

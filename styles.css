@@ -3130,6 +3130,158 @@ dialog::backdrop {
   min-height: 44px;
 }
 
+.search-scope-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.search-scope-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.search-scope-bar .chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.search-meta-line {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* ★ 我的实战口袋弹窗与自定义私房话术 */
+.action-pocket {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--brand-gold-soft);
+  border-color: color-mix(in srgb, var(--brand-gold) 45%, transparent);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.action-pocket:hover {
+  border-color: var(--brand-gold);
+}
+
+.pocket-dialog-body {
+  overflow: hidden;
+  gap: 12px;
+}
+
+.pocket-add-details {
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--brand-gold) 45%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--brand-gold-soft) 28%, var(--bg-page));
+  padding: 10px 13px;
+}
+
+.pocket-add-details summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--brand-gold);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pocket-add-details summary::after {
+  content: "▾";
+  font-size: 12px;
+}
+
+.pocket-add-details[open] summary::after {
+  content: "▴";
+}
+
+.pocket-custom-form {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pocket-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pocket-items-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(440px, 52dvh);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+
+.pocket-card {
+  flex: 0 0 auto;
+  padding: 13px 15px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pocket-card.is-custom {
+  border-left: 3px solid var(--brand-gold);
+}
+
+.pocket-card.is-rescue {
+  border-left: 3px solid var(--brand-sage);
+}
+
+.pocket-card.is-spicy {
+  border-left: 3px solid var(--brand-burgundy);
+}
+
+.pocket-card.is-dynamics {
+  border-left: 3px solid var(--text-secondary);
+}
+
+.pocket-card-zh {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+.pocket-card-en {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.pocket-card-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .search-results-list {
   flex: 1 1 auto;
   min-height: 0;
@@ -3660,6 +3812,38 @@ dialog::backdrop {
   }
 }
 
+/* 长列表一键回到顶部悬浮微按钮 */
+.back-to-top-btn {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 85;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--brand-gold) 55%, transparent);
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--brand-gold);
+  font-size: 18px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.back-to-top-btn:hover {
+  border-color: var(--brand-burgundy);
+  color: var(--brand-burgundy-text);
+  background: var(--bg-surface);
+}
+
+.back-to-top-btn[hidden] {
+  display: none;
+}
+
 .toast {
   position: fixed;
   bottom: 24px;
@@ -3672,6 +3856,14 @@ dialog::backdrop {
   font-size: 13.5px;
   font-weight: 500;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+}
+
+/* 热更新提示条出现时，桌面端 Toast 与回顶按钮自动上移防重叠 */
+body.has-ota-banner .toast,
+body:has(#ota-update-banner:not([hidden])) .toast,
+body.has-ota-banner .back-to-top-btn,
+body:has(#ota-update-banner:not([hidden])) .back-to-top-btn {
+  bottom: 92px;
 }
 
 .toast[hidden] {
@@ -5112,18 +5304,24 @@ body {
 
   .mobile-icon-btn {
     appearance: none;
-    width: 40px;
-    height: 40px;
-    min-inline-size: 40px;
-    min-block-size: 40px;
+    width: 36px;
+    height: 36px;
+    min-inline-size: 36px;
+    min-block-size: 36px;
     border-radius: 10px;
     border: 1px solid var(--border-color);
     background: var(--bg-page);
     color: var(--text-primary);
-    font-size: 16px;
+    font-size: 15px;
     display: grid;
     place-items: center;
     cursor: pointer;
+  }
+
+  .mobile-icon-btn.is-pocket {
+    border-color: color-mix(in srgb, var(--brand-gold) 48%, transparent);
+    background: var(--brand-gold-soft);
+    color: var(--brand-gold);
   }
 
   .mobile-icon-btn.is-sos {
@@ -5239,11 +5437,26 @@ body {
     scroll-margin-top: calc(var(--mobile-topbar-h) + 180px);
   }
 
-  /* 轻提示 Toast 自动抬高至底部导航栏上方 */
+  /* 轻提示 Toast 与回顶按钮自动抬高至底部导航栏上方，并在热更新横幅显现时再阶梯抬高杜绝重叠 */
   .toast {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
     bottom: calc(var(--mobile-bottomnav-h) + env(safe-area-inset-bottom, 0px) + 14px);
     max-width: calc(100vw - 28px);
     text-align: center;
+  }
+
+  .back-to-top-btn {
+    right: 14px;
+    bottom: calc(var(--mobile-bottomnav-h) + env(safe-area-inset-bottom, 0px) + 16px);
+  }
+
+  body.has-ota-banner .toast,
+  body:has(#ota-update-banner:not([hidden])) .toast,
+  body.has-ota-banner .back-to-top-btn,
+  body:has(#ota-update-banner:not([hidden])) .back-to-top-btn {
+    bottom: calc(var(--mobile-bottomnav-h) + env(safe-area-inset-bottom, 0px) + 112px);
   }
 
   /* 移动端弹窗内边距适度收紧，为搜索结果与长表单留足呼吸空间 */
