@@ -13,6 +13,7 @@
   const CB_DATA = window.CADENCE_CROSSBORDER_DATA;
   const SPICY_DATA = window.CADENCE_SPICY_LINES_DATA;
   const DYNAMICS_DATA = window.CADENCE_DYNAMICS_DATA;
+  const RESCUE_DATA = window.CADENCE_REPLY_RESCUE_DATA;
   const STORAGE_KEY = "cadence_personal_guide_v1";
   const THEME_STORAGE_KEY = "color-scheme";
   const PIN_STORAGE_KEY = "cadence_pin_hash_v1";
@@ -261,6 +262,7 @@
       discussedQCards: {},
       completedDates: {},
       favoriteSpicyLines: {},
+      favoriteRescues: {},
       journals: [],
       assessments: []
     };
@@ -314,6 +316,7 @@
         discussedQCards: parsed.discussedQCards || {},
         completedDates: parsed.completedDates || {},
         favoriteSpicyLines: parsed.favoriteSpicyLines || {},
+        favoriteRescues: parsed.favoriteRescues || {},
         habits: Array.isArray(active.habits) ? active.habits : base.habits,
         boundaries: Array.isArray(active.boundaries) ? active.boundaries : base.boundaries,
         transitionStage: active.transitionStage || (edition === "online" ? "oft-1" : "ft-1"),
@@ -372,6 +375,11 @@
   let spicySpiceFilter = "all";
   let spicySearchQuery = "";
   let spicyCurrentId = SPICY_DATA ? SPICY_DATA.lines[0].id : null;
+  let rescueCatFilter = "all";
+  let rescueFavOnly = false;
+  let rescueSearchQuery = "";
+  let rescueDisplayLang = "both"; // "both" | "en" | "zh"
+  let rescueSpotlightId = RESCUE_DATA && RESCUE_DATA.items.length ? RESCUE_DATA.items[0].id : null;
   let cbVoiceScriptIdx = 0;
   let breatherTimer = null;
   let mediaRecorder = null;
@@ -5388,6 +5396,203 @@
     renderCrossBorderDatesAndCards();
     renderVoicePracticeScript();
     renderSpicyLines();
+    renderReplyRescues();
+  }
+
+  // --------------------------------------------------------------------------
+  // 渲染：8b. 100 场景跨国实战高情商回复急救库（中英双语 + 双风格一键复制）
+  // --------------------------------------------------------------------------
+
+  function getRescueCatMeta(catId) {
+    if (!RESCUE_DATA) return { id: catId, name: "回复急救", en: "" };
+    return RESCUE_DATA.categories.find((c) => c.id === catId) || { id: catId, name: "回复急救", en: "" };
+  }
+
+  function getFilteredRescues() {
+    if (!RESCUE_DATA || !Array.isArray(RESCUE_DATA.items)) return [];
+    const q = (rescueSearchQuery || "").trim().toLowerCase();
+    return RESCUE_DATA.items.filter((item) => {
+      if (rescueCatFilter !== "all" && item.cat !== rescueCatFilter) return false;
+      if (rescueFavOnly && !state.favoriteRescues[item.id]) return false;
+      if (q) {
+        const catMeta = getRescueCatMeta(item.cat);
+        const hay = `${item.id} ${item.sheSaysZh} ${item.sheSaysEn} ${item.subtext} ${item.avoid} ${item.replyCalmZh} ${item.replyCalmEn} ${item.replyBoldZh} ${item.replyBoldEn} ${catMeta.name} ${catMeta.en}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function buildRescueReplyOption(label, isBold, zhText, enText) {
+    const showZh = rescueDisplayLang === "both" || rescueDisplayLang === "zh";
+    const showEn = rescueDisplayLang === "both" || rescueDisplayLang === "en";
+    return el("div", { className: `rescue-reply-box${isBold ? " is-bold" : ""}` }, [
+      el("div", { className: "rescue-reply-head" }, [
+        el("span", { className: isBold ? "tag-burgundy" : "tag-sage", textContent: label }),
+        el("div", { className: "rescue-copy-row" }, [
+          el("button", {
+            type: "button",
+            className: "btn-outline btn-sm",
+            textContent: "Copy EN",
+            onClick: () => copyPlainText(enText, `已复制英文回复（${label}）`)
+          }),
+          el("button", {
+            type: "button",
+            className: "btn-ghost btn-sm",
+            textContent: "复制中文",
+            onClick: () => copyPlainText(zhText, `已复制中文回复（${label}）`)
+          }),
+          el("button", {
+            type: "button",
+            className: "btn-ghost btn-sm",
+            textContent: "双语",
+            onClick: () => copyPlainText(`${enText}\n${zhText}`, `已复制中英双语回复（${label}）`)
+          })
+        ])
+      ]),
+      showZh ? el("p", { className: "rescue-reply-zh", textContent: zhText }) : null,
+      showEn ? el("p", { className: "rescue-reply-en", textContent: enText }) : null
+    ]);
+  }
+
+  function renderReplyRescues() {
+    if (!RESCUE_DATA || !Array.isArray(RESCUE_DATA.items)) return;
+    const grid = document.getElementById("rescue-cards-grid");
+    const spotlight = document.getElementById("rescue-spotlight-display");
+    if (!grid || !spotlight) return;
+
+    const allItems = RESCUE_DATA.items;
+    const total = allItems.length;
+    const favCnt = allItems.filter((x) => state.favoriteRescues[x.id]).length;
+    const filtered = getFilteredRescues();
+
+    const resPill = document.getElementById("rescue-result-pill");
+    if (resPill) resPill.textContent = `当前 ${filtered.length} / ${total} 场景`;
+    const favPill = document.getElementById("rescue-fav-pill");
+    if (favPill) favPill.textContent = `已收藏 ${favCnt} 个`;
+
+    document.getElementById("rescue-lang-both")?.classList.toggle("is-active", rescueDisplayLang === "both");
+    document.getElementById("rescue-lang-en")?.classList.toggle("is-active", rescueDisplayLang === "en");
+    document.getElementById("rescue-lang-zh")?.classList.toggle("is-active", rescueDisplayLang === "zh");
+
+    // 1. 顶部救急聚焦台
+    const spot = allItems.find((x) => x.id === rescueSpotlightId) || filtered[0] || allItems[0];
+    if (spot) {
+      rescueSpotlightId = spot.id;
+      const spotIdx = allItems.findIndex((x) => x.id === spot.id) + 1;
+      const spotCat = getRescueCatMeta(spot.cat);
+      const spotFav = Boolean(state.favoriteRescues[spot.id]);
+
+      spotlight.innerHTML = "";
+      spotlight.appendChild(
+        el("div", { className: "dynamics-card-head" }, [
+          el("div", { className: "dynamics-meta-left" }, [
+            el("span", { className: "tag-gold", textContent: `⚡ 急救台 · #${String(spotIdx).padStart(3, "0")}` }),
+            el("span", { className: "tag-neutral", textContent: spotCat.name })
+          ]),
+          el("button", {
+            type: "button",
+            className: `btn-outline btn-sm preset-toggle-btn${spotFav ? " is-added" : ""}`,
+            textContent: spotFav ? "★ 已收藏" : "☆ 收藏常用",
+            onClick: () => {
+              state.favoriteRescues[spot.id] = !spotFav;
+              saveState();
+              renderReplyRescues();
+              showToast(state.favoriteRescues[spot.id] ? "已收入急救库收藏" : "已取消收藏");
+            }
+          })
+        ])
+      );
+      spotlight.appendChild(
+        el("div", { className: "rescue-she-box" }, [
+          el("span", { className: "rescue-she-label", textContent: "她发来 / 现场触发" }),
+          el("p", { className: "rescue-she-zh", textContent: spot.sheSaysZh }),
+          el("p", { className: "rescue-she-en", textContent: spot.sheSaysEn })
+        ])
+      );
+      spotlight.appendChild(
+        el("div", { className: "rescue-meta-notes" }, [
+          el("p", null, [el("strong", { textContent: "潜台词透视：" }), spot.subtext]),
+          el("p", { className: "rescue-avoid" }, [el("strong", { textContent: "千万别这样回：" }), spot.avoid])
+        ])
+      );
+      spotlight.appendChild(
+        el("div", { className: "rescue-replies-duo" }, [
+          buildRescueReplyOption("版本 A · 稳重温柔", false, spot.replyCalmZh, spot.replyCalmEn),
+          buildRescueReplyOption("版本 B · 轻撩高位", true, spot.replyBoldZh, spot.replyBoldEn)
+        ])
+      );
+    }
+
+    // 2. 100 场景网格卡片
+    grid.innerHTML = "";
+    if (filtered.length === 0) {
+      grid.appendChild(
+        el("div", {
+          className: "card empty-state",
+          style: "grid-column:1 / -1;",
+          textContent: rescueFavOnly
+            ? "还没有收藏的急救场景，点击任意卡片右上角「☆ 收藏」即可随时秒查。"
+            : "当前搜索条件下暂无匹配场景，试试换个关键词（如：已读、自拍、很忙、吃醋、太远）。"
+        })
+      );
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    filtered.forEach((item) => {
+      const idx = allItems.findIndex((x) => x.id === item.id) + 1;
+      const catMeta = getRescueCatMeta(item.cat);
+      const isFav = Boolean(state.favoriteRescues[item.id]);
+
+      frag.appendChild(
+        el("article", { className: `rescue-card${isFav ? " is-fav" : ""}`, id: `rescue-card-${item.id}` }, [
+          el("div", { className: "dynamics-card-head" }, [
+            el("div", { className: "dynamics-meta-left" }, [
+              el("span", { className: "dynamics-num", textContent: `#${String(idx).padStart(3, "0")}` }),
+              el("span", { className: "tag-neutral", textContent: catMeta.name })
+            ]),
+            el("div", { className: "dynamics-actions", style: "padding-top:0;" }, [
+              el("button", {
+                type: "button",
+                className: "btn-ghost btn-sm",
+                textContent: "放上急救台",
+                onClick: () => {
+                  rescueSpotlightId = item.id;
+                  renderReplyRescues();
+                  document.getElementById("rescue-spotlight-display")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+              }),
+              el("button", {
+                type: "button",
+                className: `btn-outline btn-sm preset-toggle-btn${isFav ? " is-added" : ""}`,
+                textContent: isFav ? "★ 已藏" : "☆ 收藏",
+                onClick: () => {
+                  state.favoriteRescues[item.id] = !isFav;
+                  saveState();
+                  renderReplyRescues();
+                  showToast(state.favoriteRescues[item.id] ? "已收藏该急救场景" : "已取消收藏");
+                }
+              })
+            ])
+          ]),
+          el("div", { className: "rescue-she-box" }, [
+            el("span", { className: "rescue-she-label", textContent: "她发来 / 场景" }),
+            el("p", { className: "rescue-she-zh", textContent: item.sheSaysZh }),
+            el("p", { className: "rescue-she-en", textContent: item.sheSaysEn })
+          ]),
+          el("div", { className: "rescue-meta-notes" }, [
+            el("p", null, [el("strong", { textContent: "潜台词：" }), item.subtext]),
+            el("p", { className: "rescue-avoid" }, [el("strong", { textContent: "避坑：" }), item.avoid])
+          ]),
+          el("div", { className: "rescue-replies-duo" }, [
+            buildRescueReplyOption("稳重温柔", false, item.replyCalmZh, item.replyCalmEn),
+            buildRescueReplyOption("轻撩高位", true, item.replyBoldZh, item.replyBoldEn)
+          ])
+        ])
+      );
+    });
+    grid.appendChild(frag);
   }
 
   // --------------------------------------------------------------------------
@@ -5635,6 +5840,37 @@
                 activateTab(document.getElementById("cbtab-spicy"), false);
                 renderSpicyLines();
                 document.getElementById(`spicy-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+              });
+            }
+          });
+        }
+      });
+    }
+
+    // 4f. 检索 100 场景跨国实战高情商回复急救库
+    if (RESCUE_DATA && Array.isArray(RESCUE_DATA.items) && q) {
+      RESCUE_DATA.items.forEach((item) => {
+        const catMeta = getRescueCatMeta(item.cat);
+        const hay = `${item.sheSaysZh} ${item.sheSaysEn} ${item.subtext} ${item.avoid} ${item.replyCalmZh} ${item.replyCalmEn} ${item.replyBoldZh} ${item.replyBoldEn} ${catMeta.name} 回复 急救 高情商`.toLowerCase();
+        if (hay.includes(q)) {
+          hits.push({
+            type: `急救 · ${catMeta.name}`,
+            tagCls: "tag-sage",
+            title: item.sheSaysZh.slice(0, 40) + (item.sheSaysZh.length > 40 ? "…" : ""),
+            snippet: item.replyCalmZh.slice(0, 68) + (item.replyCalmZh.length > 68 ? "…" : ""),
+            onSelect: () => {
+              rescueCatFilter = "all";
+              rescueFavOnly = false;
+              rescueSearchQuery = "";
+              rescueSpotlightId = item.id;
+              const ri = document.getElementById("rescue-search-input");
+              if (ri) ri.value = "";
+              document.querySelectorAll("#rescue-cat-filter .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.rcat === "all"));
+              document.querySelectorAll("#rescue-fav-filter .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.rfav === "all"));
+              switchView("crossborder", () => {
+                activateTab(document.getElementById("cbtab-rescue"), false);
+                renderReplyRescues();
+                document.getElementById(`rescue-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
               });
             }
           });
@@ -5916,6 +6152,13 @@
       switchView("guide", () => {
         activateTab(document.getElementById("gtab-dynamics"), false);
         renderDynamics();
+      });
+    });
+    document.getElementById("mobile-jump-rescue-btn")?.addEventListener("click", () => {
+      if (mobileMoreDialog && mobileMoreDialog.open) mobileMoreDialog.close("nav");
+      switchView("crossborder", () => {
+        activateTab(document.getElementById("cbtab-rescue"), false);
+        renderReplyRescues();
       });
     });
     document.getElementById("mobile-open-sos-btn")?.addEventListener("click", () => {
@@ -6500,6 +6743,51 @@
       if (pick) {
         spicyCurrentId = pick.id;
         renderSpicyLines();
+      }
+    });
+
+    // 100 场景高情商回复急救库事件绑定
+    document.querySelectorAll("#rescue-cat-filter .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        rescueCatFilter = chip.dataset.rcat;
+        document.querySelectorAll("#rescue-cat-filter .chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+        renderReplyRescues();
+      });
+    });
+    document.querySelectorAll("#rescue-fav-filter .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        rescueFavOnly = chip.dataset.rfav === "fav";
+        document.querySelectorAll("#rescue-fav-filter .chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+        renderReplyRescues();
+      });
+    });
+    document.getElementById("rescue-search-input")?.addEventListener("input", (e) => {
+      rescueSearchQuery = e.target.value;
+      renderReplyRescues();
+    });
+    document.getElementById("rescue-lang-both")?.addEventListener("click", () => {
+      rescueDisplayLang = "both";
+      renderReplyRescues();
+    });
+    document.getElementById("rescue-lang-en")?.addEventListener("click", () => {
+      rescueDisplayLang = "en";
+      renderReplyRescues();
+    });
+    document.getElementById("rescue-lang-zh")?.addEventListener("click", () => {
+      rescueDisplayLang = "zh";
+      renderReplyRescues();
+    });
+    document.getElementById("rescue-draw-btn")?.addEventListener("click", () => {
+      if (!RESCUE_DATA || !RESCUE_DATA.items.length) return;
+      const filtered = getFilteredRescues();
+      const pool = filtered.length ? filtered : RESCUE_DATA.items;
+      const others = pool.filter((x) => x.id !== rescueSpotlightId);
+      const candidates = others.length ? others : pool;
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      if (pick) {
+        rescueSpotlightId = pick.id;
+        renderReplyRescues();
+        showToast("已为你随机抽取一题实战回复演练");
       }
     });
 

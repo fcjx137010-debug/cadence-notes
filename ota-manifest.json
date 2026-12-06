@@ -1,21 +1,21 @@
 {
-  "version": "2026.11.27.0132",
-  "builtAt": "2026-11-26T17:32:11.046Z",
+  "version": "2026.12.06.1300",
+  "builtAt": "2026-12-06T05:00:27.945Z",
   "files": [
     {
       "path": "index.html",
-      "sha256": "89fc109666fa5e36d44c9f42b39074ac21dfd231f4bcef38987d349da8c39bf3",
-      "size": 105051
+      "sha256": "a365d58b0f4ab05e5b006f0bf07ad4e2cd7a6dae41dea4dc36ca4fddfc229aef",
+      "size": 109274
     },
     {
       "path": "styles.css",
-      "sha256": "e338c3edb3d842ade628540529aeea6100c5381cf76c0da70ac7201861227b3a",
-      "size": 106096
+      "sha256": "f1d7a55a233c8ef269bb9a4153b95daf190bcdb6f128520caca0b4c092120cb2",
+      "size": 108878
     },
     {
       "path": "app.js",
-      "sha256": "b58f886cf03292976d02fc67de15122f427a3f3bd42c1039c1beb4013c36e859",
-      "size": 285417
+      "sha256": "7e6a00361221c61815442a55ab40c3a16f87f85868bcaab84ea1d7d12872b18c",
+      "size": 299164
     },
     {
       "path": "data.js",
@@ -53,14 +53,19 @@
       "size": 118438
     },
     {
+      "path": "reply-rescue-data.js",
+      "sha256": "dbc4db11b585072a21bb56bdcf2278916623887bf533cb8ffbe2b1aa91e78cb6",
+      "size": 106522
+    },
+    {
       "path": "manifest.webmanifest",
       "sha256": "917aea5fbbf2632fa5d3267cec4486879b74299b5e2547c4ac880e1f0b7ffc7f",
       "size": 1640
     },
     {
       "path": "sw.js",
-      "sha256": "9ecc63512d4ff58d4833528231f9c8bf9fbec0da2d0560548945ddafe9b64b25",
-      "size": 4283
+      "sha256": "29a4fc14a2ddb3e7706a11c6827afe7bee5855d7b3373cd2c7a50162b019f37c",
+      "size": 4311
     },
     {
       "path": "icons/icon-192.png",

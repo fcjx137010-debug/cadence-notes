@@ -1190,6 +1190,9 @@
             <button type="button" role="tab" id="cbtab-spicy" class="tab-btn" aria-selected="false" tabindex="-1">
               调戏与 S 语录 (250)
             </button>
+            <button type="button" role="tab" id="cbtab-rescue" class="tab-btn" aria-selected="false" tabindex="-1">
+              回复急救 (100)
+            </button>
           </div>
 
           <!-- Panel 1: 中叙双时区同步时钟 + 24小时窗口轴 + 一键预约换算 -->
@@ -1465,6 +1468,59 @@
               <div id="spicy-lines-grid" class="spicy-lines-grid"></div>
             </div>
           </div>
+
+          <!-- Panel 5: 100 场景跨国实战高情商回复急救库（中英双语 · 双风格一键复制） -->
+          <div role="tabpanel" aria-labelledby="cbtab-rescue" id="cbpanel-rescue" hidden="until-found">
+            <div class="tabpanel-inner">
+              <section class="card spicy-spotlight-card" aria-labelledby="rescue-studio-title">
+                <div class="card-head">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
+                      <h2 id="rescue-studio-title" class="card-title">跨国高情商回复急救库（100 场景 · 中英双语）</h2>
+                      <span id="rescue-result-pill" class="tag-sage">当前 100 / 100 场景</span>
+                      <span id="rescue-fav-pill" class="tag-gold">已收藏 0 个</span>
+                    </div>
+                    <p class="card-sub">收到试探、冷淡、吃醋、撒娇或跨国顾虑消息卡壳时 3 秒救急：每题均附潜台词拆解、踩雷提醒与「稳重温柔 / 轻撩高位」双版本中英成品回复。</p>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <div class="status-segmented" role="group" aria-label="回复展示语言切换">
+                      <button type="button" id="rescue-lang-both" class="seg-btn is-active" data-val="yes">双语</button>
+                      <button type="button" id="rescue-lang-en" class="seg-btn" data-val="maybe">仅 EN</button>
+                      <button type="button" id="rescue-lang-zh" class="seg-btn" data-val="unset">仅中文</button>
+                    </div>
+                    <button type="button" id="rescue-draw-btn" class="btn-primary btn-sm">🎲 随机演练一题</button>
+                  </div>
+                </div>
+
+                <!-- 5 大急救场景分类筛选 -->
+                <div class="filter-bar" id="rescue-cat-filter" role="group" aria-label="按消息场景筛选急救库">
+                  <button type="button" class="chip is-active" data-rcat="all">全部场景 (100)</button>
+                  <button type="button" class="chip" data-rcat="tests">试探测试 (20)</button>
+                  <button type="button" class="chip" data-rcat="cold">冷淡断联 (20)</button>
+                  <button type="button" class="chip" data-rcat="mood">情绪吃醋 (20)</button>
+                  <button type="button" class="chip" data-rcat="flirt">撒娇调情 (20)</button>
+                  <button type="button" class="chip" data-rcat="crossborder">跨国推进 (20)</button>
+                </div>
+
+                <!-- 收藏筛选 + 关键词实时救急检索 -->
+                <div class="spicy-controls-row">
+                  <div class="filter-bar" id="rescue-fav-filter" style="margin-bottom:0;" role="group" aria-label="按收藏筛选急救场景">
+                    <button type="button" class="chip is-active" data-rfav="all">全部</button>
+                    <button type="button" class="chip" data-rfav="fav">⭐ 我的常用收藏</button>
+                  </div>
+                  <div class="glossary-search-box">
+                    <label for="rescue-search-input" class="visually-hidden">搜索她发来的关键词或场景</label>
+                    <input type="search" id="rescue-search-input" placeholder="输入她发来的关键词：已读、自拍、很忙、前任、吃醋、太远…">
+                  </div>
+                </div>
+
+                <!-- 顶部当前救急聚焦台 -->
+                <div id="rescue-spotlight-display" class="dynamics-spotlight"></div>
+              </section>
+
+              <div id="rescue-cards-grid" class="rescue-grid"></div>
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -1537,6 +1593,9 @@
       </button>
       <button type="button" id="mobile-jump-dynamics-btn" class="btn-outline mobile-sheet-full-btn">
         ♟ 直达 150 条男女两性博弈法则
+      </button>
+      <button type="button" id="mobile-jump-rescue-btn" class="btn-outline mobile-sheet-full-btn">
+        ⚡ 直达 100 场景高情商回复急救库
       </button>
 
       <div class="mobile-more-actions">
@@ -1806,6 +1865,7 @@
   <script src="crossborder-data.js"></script>
   <script src="spicy-lines-data.js"></script>
   <script src="dynamics-data.js"></script>
+  <script src="reply-rescue-data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
