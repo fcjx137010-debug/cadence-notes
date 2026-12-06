@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.06.1342",
-  "builtAt": "2026-12-06T05:42:05.625Z",
+  "version": "2026.12.06.1346",
+  "builtAt": "2026-12-06T05:46:33.667Z",
   "files": [
     {
       "path": "index.html",
@@ -9,8 +9,8 @@
     },
     {
       "path": "styles.css",
-      "sha256": "a1b93de08ca2332c4c0e324abbac3017c1ad7301ae542836be1b6ee16faa22f2",
-      "size": 113473
+      "sha256": "439111b44b5f80336a8fda121812d35196a2dbd66ec1b5870d31003148637b90",
+      "size": 113486
     },
     {
       "path": "app.js",
@@ -64,7 +64,7 @@
     },
     {
       "path": "sw.js",
-      "sha256": "9f7fdccb07e8c69a506806c6fd752c7dbd1c32f06e26fc033148d518e1eb1fbc",
+      "sha256": "cc954a9a9fe1683c4be0ea02afc5f590f1def8f58b804da64154f0454f42f0c7",
       "size": 4311
     },
     {

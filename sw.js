@@ -7,7 +7,7 @@
  * - 支持页面通过 postMessage({ type: 'SKIP_WAITING' }) 立即激活新版本。
  */
 
-const CACHE_NAME = "cadence-pwa-2026.12.06.1342";
+const CACHE_NAME = "cadence-pwa-2026.12.06.1346";
 const NETWORK_TIMEOUT_MS = 3500;
 const PRECACHE_ASSETS = [
   "./",
