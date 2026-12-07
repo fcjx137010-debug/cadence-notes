@@ -225,11 +225,14 @@
           <span>安全词与安抚速查</span>
         </button>
         <div class="sidebar-utils">
+          <button type="button" id="open-tutorial-btn" class="btn-ghost btn-sm" title="查看新手使用指南与 6 步交互导览">
+            使用指南
+          </button>
           <button type="button" id="enter-discreet-btn" class="btn-ghost btn-sm" title="快捷键：双击 Esc">
             隐私伪装
           </button>
           <button type="button" id="open-settings-btn" class="btn-ghost btn-sm">
-            设置与备份
+            设置备份
           </button>
         </div>
         <button type="button" id="lock-now-btn" class="btn-ghost btn-sm lock-now-btn" hidden>
@@ -254,6 +257,19 @@
             <button type="button" id="quick-new-journal-btn" class="btn-primary">+ 记一条复盘</button>
           </div>
         </header>
+
+        <!-- 新手轻量欢迎导览条（仅首次展示，可一键关闭或随时在菜单重看） -->
+        <section id="onboarding-welcome-banner" class="card welcome-guide-banner" aria-label="新手使用引导" hidden>
+          <div class="welcome-guide-copy">
+            <span class="tag-gold">新手上手 · 1 分钟指南</span>
+            <p class="welcome-guide-text">第一次用 Cadence？通过 6 步交互导览快速熟悉 8 大板块、双语话术一键复制、实战口袋与 4 位隐私密码锁。</p>
+          </div>
+          <div class="welcome-guide-actions">
+            <button type="button" id="welcome-start-tour-btn" class="btn-primary btn-sm">开始 6 步导览</button>
+            <button type="button" id="welcome-open-manual-btn" class="btn-outline btn-sm">看完整手册</button>
+            <button type="button" id="welcome-dismiss-btn" class="btn-ghost btn-sm" aria-label="不再显示新手欢迎条">不再提示</button>
+          </div>
+        </section>
 
         <!-- 中叙双时区实时状态速览条 -->
         <section id="overview-dual-clock-bar" class="card dual-clock-strip" aria-label="中叙双时区实时状态">
@@ -1669,6 +1685,7 @@
       </button>
 
       <div class="mobile-more-actions">
+        <button type="button" id="mobile-open-tutorial-btn" class="btn-outline">新手使用指南与 6 步导览</button>
         <button type="button" id="mobile-open-sos-btn" class="btn-outline">安全词与安抚速查</button>
         <button type="button" id="mobile-open-settings-btn" class="btn-outline">主题、PIN 锁与备份</button>
         <button type="button" id="mobile-open-discreet-btn" class="btn-ghost">进入隐私伪装模式</button>
@@ -1986,6 +2003,16 @@
       </section>
 
       <section class="settings-section">
+        <h2 class="sos-subtitle">新手使用教程与交互导览</h2>
+        <p class="card-sub">随时重新回看 6 步功能导览、完整场景手册，或恢复总览页顶部的新手欢迎条。</p>
+        <div class="settings-actions">
+          <button type="button" id="settings-open-tour-btn" class="btn-outline btn-sm">打开 6 步交互导览</button>
+          <button type="button" id="settings-open-manual-btn" class="btn-outline btn-sm">查看完整功能手册</button>
+          <button type="button" id="settings-show-welcome-btn" class="btn-ghost btn-sm">恢复首页欢迎条</button>
+        </div>
+      </section>
+
+      <section class="settings-section">
         <h2 class="sos-subtitle">本地数据备份与 Markdown 导出</h2>
         <p class="card-sub">你的所有记录仅存于本机浏览器中。可导出完整 JSON 备份迁移，或导出整洁 Markdown 文档留档。</p>
         <div class="settings-actions">
@@ -2006,6 +2033,46 @@
     </div>
     <div class="dialog-footer">
       <button type="button" id="settings-done-btn" class="btn-outline">完成</button>
+    </div>
+  </dialog>
+
+  <!-- 弹窗 5：新手使用指南 + 6 步交互式分步导览（支持轻关闭与一键跳往体验） -->
+  <dialog id="tutorial-dialog" class="modal-dialog modal-lg" closedby="any" aria-labelledby="tutorial-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="tutorial-dialog-title" class="dialog-title">Cadence 新手使用指南</h1>
+        <p class="card-sub" style="margin:2px 0 0;">6 步快速上手交互导览 · 8 大模块场景速查与一键直达</p>
+      </div>
+      <button type="button" class="icon-close-btn" data-close-dialog="tutorial-dialog" aria-label="关闭窗口" autofocus>✕</button>
+    </div>
+    <div class="dialog-body tutorial-dialog-body">
+      <div class="tutorial-mode-bar" role="tablist" aria-label="切换教程模式">
+        <button type="button" id="tutorial-mode-tour" class="chip is-active" role="tab" aria-selected="true">6 步交互导览</button>
+        <button type="button" id="tutorial-mode-manual" class="chip" role="tab" aria-selected="false">完整功能手册</button>
+      </div>
+
+      <!-- 模式 A：6 步交互式分步导览 -->
+      <div id="tutorial-tour-panel" class="tutorial-tour-panel">
+        <div id="tutorial-step-dots" class="tutorial-step-dots" role="group" aria-label="导览步骤进度"></div>
+        <div id="tutorial-step-card" class="tutorial-step-card" aria-live="polite"></div>
+      </div>
+
+      <!-- 模式 B：完整功能与场景速查手册 -->
+      <div id="tutorial-manual-panel" class="tutorial-manual-panel" hidden>
+        <div id="tutorial-manual-body" class="tutorial-manual-body"></div>
+      </div>
+    </div>
+    <div class="dialog-footer tutorial-dialog-footer">
+      <div id="tutorial-tour-controls" class="tutorial-footer-nav">
+        <button type="button" id="tutorial-prev-btn" class="btn-ghost btn-sm">← 上一步</button>
+        <span id="tutorial-step-counter" class="tutorial-step-counter">第 1 / 6 步</span>
+        <button type="button" id="tutorial-next-btn" class="btn-primary btn-sm">下一步 →</button>
+        <button type="button" id="tutorial-finish-btn" class="btn-primary btn-sm" hidden>完成导览</button>
+      </div>
+      <div id="tutorial-manual-controls" class="tutorial-footer-nav" hidden>
+        <span class="card-sub" style="margin:0;">随时可从侧边栏或「更多」重新打开本手册</span>
+        <button type="button" class="btn-primary btn-sm" data-close-dialog="tutorial-dialog">开始使用</button>
+      </div>
     </div>
   </dialog>
 

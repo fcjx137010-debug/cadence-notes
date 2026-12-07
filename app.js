@@ -268,6 +268,7 @@
       playedGames: {},
       favoriteGames: {},
       customLines: [],
+      tutorialDismissed: false,
       journals: [],
       assessments: []
     };
@@ -325,6 +326,7 @@
         playedGames: parsed.playedGames || {},
         favoriteGames: parsed.favoriteGames || {},
         customLines: Array.isArray(parsed.customLines) ? parsed.customLines : [],
+        tutorialDismissed: Boolean(parsed.tutorialDismissed),
         habits: Array.isArray(active.habits) ? active.habits : base.habits,
         boundaries: Array.isArray(active.boundaries) ? active.boundaries : base.boundaries,
         transitionStage: active.transitionStage || (edition === "online" ? "oft-1" : "ft-1"),
@@ -6210,6 +6212,382 @@
   }
 
   // --------------------------------------------------------------------------
+  // 新手使用指南 + 6 步交互式分步导览 + 首页轻量欢迎条
+  // --------------------------------------------------------------------------
+
+  let tutorialMode = "tour";
+  let tutorialStep = 0;
+
+  const TUTORIAL_STEPS = [
+    {
+      badge: "STEP 01 · 定位与双版本",
+      shortLabel: "1.认识定位",
+      title: "欢迎来到 Cadence：纯本地的个人主导力修习手账",
+      lead: "Cadence 不是对外社交软件，而是专属于你的私密成长与跨国沟通指挥台——全部数据仅存在本机浏览器中，不上传云端，断网也能流畅打开。",
+      tips: [
+        "顶部或「更多」内可一键切换「纯线上 · 异国」（默认，适配中叙/异地连麦）与「全场景 · 含线下」两套模式，课程、打卡与 Aftercare 会自动同步切换。",
+        "「个人总览」首屏内置中叙实时双时区条，一眼看清对方此刻是工作、黄金连麦窗还是深夜休息，避免踩错作息。",
+        "如果觉得字号偏大或偏小，随时去「设置备份」调整三档阅读字号密度（精致小字 / 标准适中 / 舒展阅读）与曜石暗黑主题。"
+      ],
+      actions: [
+        { label: "去个人总览看双时区 →", key: "overview" }
+      ]
+    },
+    {
+      badge: "STEP 02 · 每日 3 分钟闭环",
+      shortLabel: "2.日常修行",
+      title: "用「每日修行 + 复盘日志」把稳态练成肌肉记忆",
+      lead: "真正高级的主导力不在话术多华丽，而在情绪稳定、节奏清晰与温柔托底。每天花 3 分钟打卡与简短复盘即可持续看见成长。",
+      tips: [
+        "在「每日修行」勾选 6 项稳态微习惯（支持自定义添加或从预设库挑选），系统会自动点亮 30 天节律热力图与连续天数。",
+        "每次重要沟通、约会或摩擦后，点「+ 记一条复盘」记录情绪稳态（1–10 分）与自身电量（1–10 分），2 篇以上自动生成双曲线趋势图。",
+        "每篇复盘自带 Aftercare 事后承托检查单，并支持一键导出整洁的 Markdown 档案长期留档。"
+      ],
+      actions: [
+        { label: "去每日修行打卡 →", key: "habits" },
+        { label: "去复盘日志看看 →", key: "journal" }
+      ]
+    },
+    {
+      badge: "STEP 03 · 理论与边界底座",
+      shortLabel: "3.知识边界",
+      title: "系统进修：24 篇指南、150 条两性博弈与伴侣画像",
+      lead: "遇到关系试探、边界模糊或看不懂对方信号时，这里为你准备了结构化的底层认知与可随时查阅的伴侣备忘录。",
+      tips: [
+        "「指南与术语」内含 4 阶段 24 篇深度课程、100 条核心术语词典，以及 6 大分类共 150 条男女两性博弈法则（支持收藏、标记掌握与一键复制）。",
+        "「边界与画像」建议新手第一时间填写：自定义三色安全词（绿/黄/红）、伴侣安心开关与避雷点（失焦自动保存），并可每月做一次反操控绿红旗自检。",
+        "「演练与自评」和「段位考试」提供 6 套情景对话副本、20 题五维自评与 100 题五段位认证考，边练边检验实战反应。"
+      ],
+      actions: [
+        { label: "翻阅 150 条两性博弈 →", key: "guide-dynamics" },
+        { label: "填写安全词与伴侣画像 →", key: "boundaries" }
+      ]
+    },
+    {
+      badge: "STEP 04 · 跨国连麦 6 大神器",
+      shortLabel: "4.跨国实战",
+      title: "连麦不冷场、聊天不卡壳：双语话术与互动剧本一键直发",
+      lead: "「跨国工具」专为纯线上/异国关系打造，涵盖 6 个高频子页签，几乎所有英文句子都支持一键 Copy EN 直接粘贴发送。",
+      tips: [
+        "聊天突然冷场或被试探？切到「回复急救 (100)」按场景检索，每题都给出「温柔稳态版」与「拉扯轻主导版」中英双语现成回复。",
+        "想升温气氛或连麦找乐子？打开「调戏与 S 语录 (250)」或全新「游戏与剧本 (40)」：30 套双语升温小游戏 + 10 套四幕沉浸剧本，支持「🎲 随机抽一局」与整本复制。",
+        "连麦前花 1 分钟打开「呼吸与声音自检 (20)」做一轮 4-7-8 降噪呼吸，声线更沉稳、气场更从容。"
+      ],
+      actions: [
+        { label: "体验 40 套游戏与剧本 →", key: "crossborder-games" },
+        { label: "打开 100 场景回复急救 →", key: "crossborder-rescue" }
+      ]
+    },
+    {
+      badge: "STEP 05 · 随身效率神器",
+      shortLabel: "5.口袋与搜索",
+      title: "「★ 我的实战口袋」+「Ctrl+K 全局搜索」秒级调用",
+      lead: "全站已有 800+ 条知识、话术、急救与剧本，无需死记硬背——把最顺手的收藏进口袋，临时需要时 1 秒搜出。",
+      tips: [
+        "在急救库、250 语录、150 博弈法则或 40 游戏剧本里点「☆ 收藏」，会自动汇总进「★ 我的实战口袋」；还能亲手存入她的专属昵称、共同梗和私房情话。",
+        "电脑按快捷键 Ctrl+K，或手机点顶部「⌕」图标即可呼出全局搜索，支持按 7 个板块筛选（例如搜「已读」「航班」「安全词」「禁词」），点击直接跳回原卡。",
+        "手机顶栏「✚」按钮（或桌面侧边栏「安全词与安抚速查」）可 1 秒调出应急卡片，关键时刻不慌乱。"
+      ],
+      actions: [
+        { label: "打开我的实战口袋 →", key: "pocket" },
+        { label: "立即试用全局搜索 →", key: "search" }
+      ]
+    },
+    {
+      badge: "STEP 06 · 隐私锁屏与热更新",
+      shortLabel: "6.隐私与更新",
+      title: "公共场合秒伪装、4 位数字密码锁与手机自动热更新",
+      lead: "隐私安全是手账的第一底线。强烈建议立刻设置一个 4 位数字隐私密码，并定期导出 JSON 备份。",
+      tips: [
+        "电脑双击 Esc 键，或手机点顶栏「◒」按钮，界面瞬间伪装成「专注番茄钟 + 临时阅读速记」，旁人完全看不出端倪。",
+        "进入「设置备份」开启 4 位数字密码（本地 SHA-256 哈希）：开启后退出伪装需验密、刷新重启不绕过、切后台超过 1.5 秒返回自动锁屏。",
+        "手机端支持安装到桌面（PWA）或使用安卓 App；电脑端推送新版后，手机有网打开会自动后台热更新，弹出底部提示条点「立即刷新生效」即可。"
+      ],
+      actions: [
+        { label: "去设置 4 位隐私密码 →", key: "settings" },
+        { label: "查看安全词急救卡 →", key: "sos" }
+      ]
+    }
+  ];
+
+  const TUTORIAL_MODULES = [
+    { name: "◈ 个人总览", tag: "首页驾驶舱", desc: "中叙双时区实时状态、今日心法、推荐行动、4 项核心 KPI 与今日快捷打卡。", key: "overview" },
+    { name: "§ 指南与术语", tag: "24课·100词·150博弈", desc: "4 阶段主导力系统课、100 条关系词典、150 条男女两性博弈法则（可收藏复制）。", key: "guide-dynamics" },
+    { name: "✦ 每日修行", tag: "6项习惯·30天热力图", desc: "每日稳态微习惯打卡，支持自定义增删，可视化追踪连续天数与月度节律。", key: "habits" },
+    { name: "❖ 边界与画像", tag: "安全词·性格·体检", desc: "三色安全词设置、性格策略库、伴侣安心备忘录与反操控绿红旗自检仪。", key: "boundaries" },
+    { name: "✎ 复盘日志", tag: "双曲线·Markdown", desc: "记录情绪稳态与能量水位，自动生成近 10 篇趋势图与 Aftercare 检查记录。", key: "journal" },
+    { name: "⌖ 演练与自评", tag: "6副本·20题自评", desc: "离线情景对话模拟决策、五维主导力基线测评与 6 大棘手现场剧本。", key: "toolkit" },
+    { name: "♛ 段位考试", tag: "五段位 100 题", desc: "入门到神级分级认证考试 + 综合大考 + 错题本复练，检验真实反应力。", key: "exam" },
+    { name: "✈ 跨国工具", tag: "6大实战页签", desc: "双时区窗、30 约会/100 对话卡、呼吸自检、250 语录、100 急救、40 游戏剧本。", key: "crossborder-games" }
+  ];
+
+  const TUTORIAL_WORKFLOWS = [
+    { title: "场景 1：她突然回复变冷 / 已读不回 / 抛来试探", body: "按 Ctrl+K（或点顶栏 ⌕）搜关键词，或直达「跨国工具 → 回复急救 (100)」选温柔稳态版或轻主导版，点 Copy EN 直接发。" },
+    { title: "场景 2：晚上连麦怕冷场，想自然升温", body: "先在「呼吸与声音自检」做 1 分钟降噪呼吸稳住声线，再切「游戏与剧本 (40)」点「🎲 随机抽一局」抽小游戏或四幕剧本。" },
+    { title: "场景 3：想存下她的专属称呼、雷点与常用金句", body: "长期偏好和避雷点写进「边界与画像 → 伴侣安心画像」（自动保存）；高频情话和共同梗存进「★ 我的实战口袋」随时一键复制。" },
+    { title: "场景 4：在地铁/办公室突然有人走近看屏幕", body: "电脑连按两次 Esc，手机点顶栏「◒」，瞬间切换成专注番茄钟伪装页；设了 4 位 PIN 码后必须输对密码才能退回。" }
+  ];
+
+  const TUTORIAL_FAQS = [
+    { q: "我的聊天笔记、伴侣画像和密码会上传到服务器吗？", a: "不会。全部个人记录、收藏、复盘与 4 位密码哈希（SHA-256）均只保存在当前设备的本地存储中，零云端账号、零数据上传。" },
+    { q: "换手机或清理浏览器缓存前怎么保留数据？", a: "打开「设置备份 → 导出 JSON 备份」保存一份 .json 文件；在新设备打开 Cadence 后点击「从 JSON 恢复」即可无损还原。" },
+    { q: "手机端怎么自动获取最新功能和新增内容？", a: "通过 HTTPS 网址安装到主屏幕（PWA）或打开安卓 Cadence App，有网时后台自动检测热更新，就绪后点击底部提示条「立即刷新生效」即可；也可在设置里点「检查最新热更新 ↻」。" },
+    { q: "电脑端和手机端有哪些必知快捷键 / 快捷入口？", a: "电脑端：Ctrl+K 全局搜索、双击 Esc 一键隐私伪装、弹窗点空白处或按 Esc 关闭。手机端：顶栏依次为「中叙时区」「★ 实战口袋」「⌕ 搜索」「✚ 急救」「◒ 伪装」，底部「更多」收齐全部功能。" }
+  ];
+
+  function syncWelcomeBanner() {
+    const banner = document.getElementById("onboarding-welcome-banner");
+    if (!banner) return;
+    banner.hidden = Boolean(state.tutorialDismissed);
+  }
+
+  function executeTutorialAction(actionKey) {
+    const dlg = document.getElementById("tutorial-dialog");
+    if (dlg && dlg.open) dlg.close("jump");
+
+    if (actionKey === "overview") {
+      switchView("overview");
+      showToast("已定位至「个人总览」与双时区条");
+    } else if (actionKey === "habits") {
+      switchView("habits");
+      showToast("已进入「每日修行」，可勾选今日微习惯");
+    } else if (actionKey === "journal") {
+      switchView("journal");
+      showToast("已进入「复盘日志」，点右上角即可记新复盘");
+    } else if (actionKey === "guide-dynamics") {
+      switchView("guide", () => {
+        activateTab(document.getElementById("gtab-dynamics"), false);
+        renderDynamics();
+      });
+      showToast("已直达「150 条男女两性博弈法则」");
+    } else if (actionKey === "boundaries") {
+      switchView("boundaries");
+      showToast("已进入「边界与画像」，可配置安全词与伴侣备忘录");
+    } else if (actionKey === "toolkit") {
+      switchView("toolkit");
+      showToast("已进入「演练与自评」");
+    } else if (actionKey === "exam") {
+      switchView("exam");
+      showToast("已进入「五段位 100 题认证考场」");
+    } else if (actionKey === "crossborder-games") {
+      switchView("crossborder", () => {
+        activateTab(document.getElementById("cbtab-games"), false);
+        renderGamesAndScripts();
+      });
+      showToast("已直达「40 套线上升温小游戏与互动剧本」");
+    } else if (actionKey === "crossborder-rescue") {
+      switchView("crossborder", () => {
+        activateTab(document.getElementById("cbtab-rescue"), false);
+        renderReplyRescues();
+      });
+      showToast("已直达「100 场景高情商回复急救库」");
+    } else if (actionKey === "pocket") {
+      openPocketDialog("all");
+    } else if (actionKey === "search") {
+      openSearchDialog();
+    } else if (actionKey === "settings") {
+      document.getElementById("open-settings-btn")?.click();
+    } else if (actionKey === "sos") {
+      document.getElementById("open-sos-btn")?.click();
+    }
+  }
+
+  function renderTutorialDialog() {
+    const isTour = tutorialMode === "tour";
+    const tourBtn = document.getElementById("tutorial-mode-tour");
+    const manualBtn = document.getElementById("tutorial-mode-manual");
+    const tourPanel = document.getElementById("tutorial-tour-panel");
+    const manualPanel = document.getElementById("tutorial-manual-panel");
+    const tourControls = document.getElementById("tutorial-tour-controls");
+    const manualControls = document.getElementById("tutorial-manual-controls");
+
+    if (tourBtn) {
+      tourBtn.classList.toggle("is-active", isTour);
+      tourBtn.setAttribute("aria-selected", String(isTour));
+    }
+    if (manualBtn) {
+      manualBtn.classList.toggle("is-active", !isTour);
+      manualBtn.setAttribute("aria-selected", String(!isTour));
+    }
+    if (tourPanel) tourPanel.hidden = !isTour;
+    if (manualPanel) manualPanel.hidden = isTour;
+    if (tourControls) tourControls.hidden = !isTour;
+    if (manualControls) manualControls.hidden = isTour;
+
+    // 1. 渲染 6 步交互导览
+    const dotsWrap = document.getElementById("tutorial-step-dots");
+    const stepCard = document.getElementById("tutorial-step-card");
+    if (dotsWrap && stepCard) {
+      dotsWrap.innerHTML = "";
+      TUTORIAL_STEPS.forEach((st, idx) => {
+        const cls = `tutorial-step-dot${idx === tutorialStep ? " is-active" : idx < tutorialStep ? " is-done" : ""}`;
+        dotsWrap.appendChild(
+          el("button", {
+            type: "button",
+            className: cls,
+            "aria-current": idx === tutorialStep ? "step" : null,
+            textContent: st.shortLabel,
+            onClick: () => {
+              tutorialStep = idx;
+              renderTutorialDialog();
+            }
+          })
+        );
+      });
+
+      const cur = TUTORIAL_STEPS[tutorialStep] || TUTORIAL_STEPS[0];
+      stepCard.innerHTML = "";
+      stepCard.appendChild(
+        el("div", { className: "tutorial-step-head" }, [
+          el("span", { className: "tag-gold", textContent: cur.badge }),
+          el("span", { className: "tag-neutral", textContent: `步骤 ${tutorialStep + 1} / ${TUTORIAL_STEPS.length}` })
+        ])
+      );
+      stepCard.appendChild(el("h2", { className: "tutorial-step-title", textContent: cur.title }));
+      stepCard.appendChild(el("p", { className: "tutorial-step-lead", textContent: cur.lead }));
+      stepCard.appendChild(
+        el(
+          "ul",
+          { className: "tutorial-tip-list" },
+          cur.tips.map((tip, i) =>
+            el("li", { className: "tutorial-tip-item" }, [
+              el("span", { className: "tutorial-tip-bullet", "aria-hidden": "true", textContent: String(i + 1) }),
+              el("span", { textContent: tip })
+            ])
+          )
+        )
+      );
+      if (cur.actions && cur.actions.length) {
+        stepCard.appendChild(
+          el(
+            "div",
+            { className: "tutorial-try-row" },
+            cur.actions.map((act) =>
+              el("button", {
+                type: "button",
+                className: "btn-outline btn-sm",
+                textContent: act.label,
+                onClick: () => executeTutorialAction(act.key)
+              })
+            )
+          )
+        );
+      }
+
+      const prevBtn = document.getElementById("tutorial-prev-btn");
+      const nextBtn = document.getElementById("tutorial-next-btn");
+      const finishBtn = document.getElementById("tutorial-finish-btn");
+      const counter = document.getElementById("tutorial-step-counter");
+      if (prevBtn) prevBtn.disabled = tutorialStep === 0;
+      if (counter) counter.textContent = `第 ${tutorialStep + 1} / ${TUTORIAL_STEPS.length} 步`;
+      const isLast = tutorialStep === TUTORIAL_STEPS.length - 1;
+      if (nextBtn) nextBtn.hidden = isLast;
+      if (finishBtn) finishBtn.hidden = !isLast;
+    }
+
+    // 2. 渲染完整功能与场景速查手册（惰性填充）
+    const manualBody = document.getElementById("tutorial-manual-body");
+    if (manualBody && !manualBody.dataset.built) {
+      manualBody.dataset.built = "1";
+
+      // 区块 A：首次上手 3 件事
+      manualBody.appendChild(
+        el("section", { className: "tutorial-manual-section" }, [
+          el("h2", { className: "tutorial-manual-heading", textContent: "一、首次上手推荐先做这 3 件事（约 2 分钟）" }),
+          el("div", { className: "tutorial-workflow-list" }, [
+            el("div", { className: "tutorial-workflow-item" }, [
+              el("strong", { textContent: "1. 开启 4 位数字隐私锁：" }),
+              document.createTextNode("进入「设置备份」设置 4 位纯数字 PIN 码，同时保护「隐私伪装退出」和「切后台自动锁屏」。")
+            ]),
+            el("div", { className: "tutorial-workflow-item" }, [
+              el("strong", { textContent: "2. 选好内容版本与字号：" }),
+              document.createTextNode("异国/纯线上默认选「纯线上 · 异国」；字号可在设置里自由切「精致小字 / 标准适中 / 舒展阅读」。")
+            ]),
+            el("div", { className: "tutorial-workflow-item" }, [
+              el("strong", { textContent: "3. 填一份伴侣安心画像：" }),
+              document.createTextNode("在「边界与画像」写下她的专属称呼、安心开关、Aftercare 偏好与绝对雷区，失焦即自动存本地。")
+            ])
+          ])
+        ])
+      );
+
+      // 区块 B：8 大核心板块速查与一键直达
+      manualBody.appendChild(
+        el("section", { className: "tutorial-manual-section" }, [
+          el("h2", { className: "tutorial-manual-heading", textContent: "二、8 大核心板块速查表（点击直达）" }),
+          el(
+            "div",
+            { className: "tutorial-module-grid" },
+            TUTORIAL_MODULES.map((m) =>
+              el("article", { className: "tutorial-module-card" }, [
+                el("div", { className: "tutorial-module-top" }, [
+                  el("h3", { className: "tutorial-module-name", textContent: m.name }),
+                  el("span", { className: "tag-neutral", textContent: m.tag })
+                ]),
+                el("p", { className: "tutorial-module-desc", textContent: m.desc }),
+                el("div", { style: "margin-top:auto;padding-top:4px;" }, [
+                  el("button", {
+                    type: "button",
+                    className: "btn-ghost btn-sm",
+                    textContent: "立即前往 →",
+                    onClick: () => executeTutorialAction(m.key)
+                  })
+                ])
+              ])
+            )
+          )
+        ])
+      );
+
+      // 区块 C：4 大高频实战工作流
+      manualBody.appendChild(
+        el("section", { className: "tutorial-manual-section" }, [
+          el("h2", { className: "tutorial-manual-heading", textContent: "三、高频真实场景怎么用最快？" }),
+          el(
+            "div",
+            { className: "tutorial-workflow-list" },
+            TUTORIAL_WORKFLOWS.map((wf) =>
+              el("div", { className: "tutorial-workflow-item" }, [
+                el("strong", { textContent: `${wf.title}：` }),
+                document.createTextNode(wf.body)
+              ])
+            )
+          )
+        ])
+      );
+
+      // 区块 D：快捷键与常见问题 FAQ
+      manualBody.appendChild(
+        el("section", { className: "tutorial-manual-section" }, [
+          el("h2", { className: "tutorial-manual-heading", textContent: "四、隐私安全、快捷键与热更新 FAQ" }),
+          el(
+            "div",
+            { className: "tutorial-workflow-list" },
+            TUTORIAL_FAQS.map((fq) =>
+              el("div", { className: "tutorial-workflow-item" }, [
+                el("strong", { textContent: `Q：${fq.q}` }),
+                el("br"),
+                document.createTextNode(`A：${fq.a}`)
+              ])
+            )
+          )
+        ])
+      );
+    }
+  }
+
+  function openTutorialDialog(mode, stepIdx) {
+    const dlg = document.getElementById("tutorial-dialog");
+    if (!dlg) return;
+    if (mode === "tour" || mode === "manual") tutorialMode = mode;
+    if (typeof stepIdx === "number" && stepIdx >= 0 && stepIdx < TUTORIAL_STEPS.length) {
+      tutorialStep = stepIdx;
+    }
+    renderTutorialDialog();
+    if (!dlg.open) dlg.showModal();
+  }
+
+  // --------------------------------------------------------------------------
   // 全局快捷搜索（Ctrl+K · 支持分板块筛选与私房/收藏秒搜）
   // --------------------------------------------------------------------------
 
@@ -6942,6 +7320,10 @@
         activateTab(document.getElementById("cbtab-games"), false);
         renderGamesAndScripts();
       });
+    });
+    document.getElementById("mobile-open-tutorial-btn")?.addEventListener("click", () => {
+      if (mobileMoreDialog && mobileMoreDialog.open) mobileMoreDialog.close("tutorial");
+      openTutorialDialog("tour");
     });
     document.getElementById("mobile-open-sos-btn")?.addEventListener("click", () => {
       if (mobileMoreDialog && mobileMoreDialog.open) mobileMoreDialog.close("sos");
@@ -7765,11 +8147,70 @@
       document.getElementById("settings-dialog").close("reset");
       showToast("已恢复为初始状态");
     });
+
+    // 新手使用指南、首页轻量欢迎条与 6 步交互导览事件绑定
+    document.getElementById("open-tutorial-btn")?.addEventListener("click", () => openTutorialDialog("tour"));
+    document.getElementById("welcome-start-tour-btn")?.addEventListener("click", () => openTutorialDialog("tour", 0));
+    document.getElementById("welcome-open-manual-btn")?.addEventListener("click", () => openTutorialDialog("manual"));
+    document.getElementById("welcome-dismiss-btn")?.addEventListener("click", () => {
+      state.tutorialDismissed = true;
+      saveState();
+      syncWelcomeBanner();
+      showToast("已收起欢迎条，随时可在「使用指南」中重新打开");
+    });
+    document.getElementById("settings-open-tour-btn")?.addEventListener("click", () => {
+      document.getElementById("settings-dialog")?.close("tutorial");
+      openTutorialDialog("tour", 0);
+    });
+    document.getElementById("settings-open-manual-btn")?.addEventListener("click", () => {
+      document.getElementById("settings-dialog")?.close("tutorial");
+      openTutorialDialog("manual");
+    });
+    document.getElementById("settings-show-welcome-btn")?.addEventListener("click", () => {
+      state.tutorialDismissed = false;
+      saveState();
+      syncWelcomeBanner();
+      document.getElementById("settings-dialog")?.close("welcome");
+      switchView("overview");
+      showToast("已恢复首页新手欢迎导览条");
+    });
+    document.getElementById("tutorial-mode-tour")?.addEventListener("click", () => {
+      tutorialMode = "tour";
+      renderTutorialDialog();
+    });
+    document.getElementById("tutorial-mode-manual")?.addEventListener("click", () => {
+      tutorialMode = "manual";
+      renderTutorialDialog();
+    });
+    document.getElementById("tutorial-prev-btn")?.addEventListener("click", () => {
+      if (tutorialStep > 0) {
+        tutorialStep -= 1;
+        renderTutorialDialog();
+      }
+    });
+    document.getElementById("tutorial-next-btn")?.addEventListener("click", () => {
+      if (tutorialStep < TUTORIAL_STEPS.length - 1) {
+        tutorialStep += 1;
+        renderTutorialDialog();
+      }
+    });
+    document.getElementById("tutorial-finish-btn")?.addEventListener("click", () => {
+      state.tutorialDismissed = true;
+      saveState();
+      syncWelcomeBanner();
+      document.getElementById("tutorial-dialog")?.close("finish");
+      showToast("太棒了！你已掌握 Cadence 核心用法，随时可在菜单重看指南");
+    });
+    const tutorialDlg = document.getElementById("tutorial-dialog");
+    tutorialDlg?.addEventListener("close", () => {
+      tutorialDlg.returnValue = "";
+    });
   }
 
   function renderAll() {
     renderNavPills();
     updatePocketBadges();
+    syncWelcomeBanner();
     renderOverview();
     renderGuide();
     renderGlossary();

@@ -456,8 +456,15 @@ body {
 
 .sidebar-utils {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.sidebar-utils .btn-sm {
+  padding: 6px 4px;
+  font-size: calc(11.5px * var(--ts));
+  white-space: nowrap;
+  justify-content: center;
 }
 
 .lock-now-btn {
@@ -6226,5 +6233,333 @@ body {
 
   .header-actions {
     gap: 7px;
+  }
+}
+
+/* ==========================================================================
+   新手轻量欢迎条 + 内置 6 步交互导览 & 完整使用手册弹窗
+   ========================================================================== */
+
+.welcome-guide-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 13px 16px;
+  border-color: color-mix(in srgb, var(--brand-gold) 42%, var(--border-color));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--brand-gold) 10%, var(--bg-surface)) 0%,
+    var(--bg-surface) 70%
+  );
+}
+
+.welcome-guide-banner[hidden] {
+  display: none;
+}
+
+.welcome-guide-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.welcome-guide-text {
+  margin: 0;
+  font-size: calc(13px * var(--ts));
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.welcome-guide-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.tutorial-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tutorial-mode-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.tutorial-tour-panel,
+.tutorial-manual-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tutorial-tour-panel[hidden],
+.tutorial-manual-panel[hidden] {
+  display: none;
+}
+
+.tutorial-step-dots {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tutorial-step-dot {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: calc(11.5px * var(--ts));
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.tutorial-step-dot:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.tutorial-step-dot.is-active {
+  border-color: color-mix(in srgb, var(--brand-burgundy) 55%, transparent);
+  background: var(--brand-burgundy-soft);
+  color: var(--brand-burgundy);
+  font-weight: 600;
+}
+
+.tutorial-step-dot.is-done {
+  border-color: color-mix(in srgb, var(--brand-sage) 45%, transparent);
+  color: var(--brand-sage);
+}
+
+.tutorial-step-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.tutorial-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tutorial-step-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: calc(18px * var(--ts));
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.tutorial-step-lead {
+  margin: 0;
+  font-size: calc(13.2px * var(--ts));
+  line-height: 1.62;
+  color: var(--text-secondary);
+}
+
+.tutorial-tip-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tutorial-tip-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  font-size: calc(12.8px * var(--ts));
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+.tutorial-tip-bullet {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--brand-gold-soft);
+  color: var(--brand-gold);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+.tutorial-try-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.tutorial-manual-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.tutorial-manual-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 15px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.tutorial-manual-heading {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: calc(15.5px * var(--ts));
+  color: var(--text-primary);
+}
+
+.tutorial-module-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.tutorial-module-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tutorial-module-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tutorial-module-name {
+  margin: 0;
+  font-size: calc(13.2px * var(--ts));
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tutorial-module-desc {
+  margin: 0;
+  font-size: calc(12.2px * var(--ts));
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.tutorial-workflow-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tutorial-workflow-item {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--brand-gold);
+  background: var(--bg-surface);
+  font-size: calc(12.6px * var(--ts));
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.tutorial-workflow-item strong {
+  color: var(--text-primary);
+}
+
+.tutorial-dialog-footer {
+  flex-shrink: 0;
+}
+
+.tutorial-footer-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.tutorial-footer-nav[hidden] {
+  display: none;
+}
+
+.tutorial-step-counter {
+  font-size: calc(12.2px * var(--ts));
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 960px) {
+  .welcome-guide-banner {
+    padding: 12px 13px;
+    gap: 10px;
+  }
+
+  .tutorial-step-dots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .tutorial-module-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tutorial-step-card {
+    padding: 13px 14px;
   }
 }
