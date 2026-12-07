@@ -15,9 +15,11 @@
   const DYNAMICS_DATA = window.CADENCE_DYNAMICS_DATA;
   const RESCUE_DATA = window.CADENCE_REPLY_RESCUE_DATA;
   const GAMES_DATA = window.CADENCE_GAMES_DATA;
+  const CHECKINS_DATA = window.CADENCE_CHECKINS_DATA;
   const STORAGE_KEY = "cadence_personal_guide_v1";
   const THEME_STORAGE_KEY = "color-scheme";
   const TEXT_SCALE_STORAGE_KEY = "cadence_text_scale";
+  const SPEECH_RATE_STORAGE_KEY = "cadence_speech_rate_v1";
   const PIN_STORAGE_KEY = "cadence_pin_hash_v1";
   const PIN_OPTIONS_KEY = "cadence_pin_opts_v1";
   const DISCREET_LOCKED_KEY = "cadence_discreet_locked_v1";
@@ -120,6 +122,142 @@
     a.remove();
     URL.revokeObjectURL(url);
     showToast(toastMsg || "文件已开始下载");
+  }
+
+  // --------------------------------------------------------------------------
+  // 全站英文标准语音朗读引擎（Web Speech API · 本机离线语音，零云端上传）
+  // --------------------------------------------------------------------------
+
+  let activeSpeakBtn = null;
+  let activeSpeakOrigLabel = "";
+
+  function getStoredSpeechRate() {
+    try {
+      const v = parseFloat(localStorage.getItem(SPEECH_RATE_STORAGE_KEY) || "0.95");
+      if (v === 0.82 || v === 0.95 || v === 1.08) return v;
+    } catch (e) {}
+    return 0.95;
+  }
+
+  function saveSpeechRate(rate) {
+    try {
+      localStorage.setItem(SPEECH_RATE_STORAGE_KEY, String(rate));
+    } catch (e) {}
+  }
+
+  function cleanEnglishForSpeech(raw) {
+    return String(raw || "")
+      .replace(/[\u4e00-\u9fff（）【】「」『』]/g, " ")
+      .replace(/[^\x20-\x7E’'‘“”—–-]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function pickPreferredEnglishVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    if (!voices || !voices.length) return null;
+    const enVoices = voices.filter((v) => /^en[-_]/i.test(v.lang || ""));
+    if (!enVoices.length) return null;
+    const preferPatterns = [
+      /Natural|Neural/i,
+      /Google US English/i,
+      /Google UK English/i,
+      /Samantha|Alex|Daniel|Karen|Aria|Guy|Jenny|Ryan/i,
+      /en-US/i,
+      /en-GB/i
+    ];
+    for (const pat of preferPatterns) {
+      const hit = enVoices.find((v) => pat.test(`${v.name} ${v.lang}`));
+      if (hit) return hit;
+    }
+    return enVoices[0];
+  }
+
+  function clearActiveSpeakButton() {
+    if (activeSpeakBtn) {
+      activeSpeakBtn.classList.remove("is-speaking");
+      if (activeSpeakOrigLabel) activeSpeakBtn.textContent = activeSpeakOrigLabel;
+      activeSpeakBtn.setAttribute("aria-pressed", "false");
+      activeSpeakBtn = null;
+      activeSpeakOrigLabel = "";
+    }
+  }
+
+  function stopSpeaking() {
+    if ("speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (e) {}
+    }
+    clearActiveSpeakButton();
+  }
+
+  function speakEnglishText(text, btnEl) {
+    const clean = cleanEnglishForSpeech(text);
+    if (!clean) {
+      showToast("当前卡片没有可朗读的英文句子");
+      return;
+    }
+    if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance !== "function") {
+      showToast("当前浏览器环境暂不支持语音朗读，建议使用系统 Chrome / Edge 打开");
+      return;
+    }
+    const isSameBtn = Boolean(btnEl && activeSpeakBtn === btnEl && btnEl.classList.contains("is-speaking"));
+    stopSpeaking();
+    if (isSameBtn) return;
+
+    try {
+      const utter = new window.SpeechSynthesisUtterance(clean);
+      utter.lang = "en-US";
+      utter.rate = getStoredSpeechRate();
+      utter.pitch = 1.0;
+      const voice = pickPreferredEnglishVoice();
+      if (voice) {
+        utter.voice = voice;
+        utter.lang = voice.lang || "en-US";
+      }
+
+      if (btnEl) {
+        activeSpeakBtn = btnEl;
+        activeSpeakOrigLabel = btnEl.dataset.speakLabel || btnEl.textContent || "🔊";
+        btnEl.dataset.speakLabel = activeSpeakOrigLabel;
+        btnEl.classList.add("is-speaking");
+        btnEl.textContent = activeSpeakOrigLabel.length > 3 ? "⏹ 停止" : "⏹";
+        btnEl.setAttribute("aria-pressed", "true");
+      }
+
+      const finish = () => {
+        if (!btnEl || activeSpeakBtn === btnEl) clearActiveSpeakButton();
+      };
+      utter.onend = finish;
+      utter.onerror = finish;
+      window.speechSynthesis.speak(utter);
+    } catch (e) {
+      clearActiveSpeakButton();
+      showToast("本机语音引擎暂不可用，请检查系统媒体音量");
+    }
+  }
+
+  function createSpeakBtn(enText, label, cls) {
+    const txt = label || "🔊";
+    const btn = el("button", {
+      type: "button",
+      className: `${cls || "btn-ghost btn-sm"} speak-en-btn`,
+      textContent: txt,
+      title: "朗读英文发音（点击停止）",
+      "aria-label": "朗读本句英文发音",
+      "aria-pressed": "false",
+      onClick: (e) => speakEnglishText(enText, e.currentTarget)
+    });
+    btn.dataset.speakLabel = txt;
+    return btn;
+  }
+
+  if ("speechSynthesis" in window && typeof window.speechSynthesis.onvoiceschanged !== "undefined") {
+    try {
+      window.speechSynthesis.getVoices();
+    } catch (e) {}
   }
 
   // 本地 PIN 码哈希（优先 Web Crypto SHA-256，file:// 无安全上下文时自动回退加盐哈希）
@@ -267,6 +405,8 @@
       favoriteRescues: {},
       playedGames: {},
       favoriteGames: {},
+      sentCheckins: {},
+      favoriteCheckins: {},
       customLines: [],
       tutorialDismissed: false,
       journals: [],
@@ -325,6 +465,8 @@
         favoriteRescues: parsed.favoriteRescues || {},
         playedGames: parsed.playedGames || {},
         favoriteGames: parsed.favoriteGames || {},
+        sentCheckins: parsed.sentCheckins || {},
+        favoriteCheckins: parsed.favoriteCheckins || {},
         customLines: Array.isArray(parsed.customLines) ? parsed.customLines : [],
         tutorialDismissed: Boolean(parsed.tutorialDismissed),
         habits: Array.isArray(active.habits) ? active.habits : base.habits,
@@ -625,6 +767,10 @@
     const textScale = getStoredTextScale();
     document.querySelectorAll('input[name="text-scale"]').forEach((r) => {
       r.checked = r.value === textScale;
+    });
+    const speechRate = String(getStoredSpeechRate());
+    document.querySelectorAll('input[name="speech-rate"]').forEach((r) => {
+      r.checked = r.value === speechRate;
     });
   }
 
@@ -1034,6 +1180,7 @@
   }
 
   function showLockScreen(mode) {
+    stopSpeaking();
     pinLockMode = mode === "discreet-exit" ? "discreet-exit" : "startup";
     clearTimeout(pinErrorTimer);
     pinBuffer = "";
@@ -1638,6 +1785,9 @@
     const quote = DATA.dailyQuotes[state.quoteIndex % DATA.dailyQuotes.length];
     document.getElementById("daily-quote-text").textContent = `“${quote.text}”`;
     document.getElementById("daily-quote-sub").textContent = quote.sub;
+
+    // 此刻跨时区自动匹配早安/晚安/想你双语日签速发条
+    renderOverviewCheckinStrip();
 
     // 智能推荐今日焦点行动
     renderSmartFocusCard();
@@ -4841,6 +4991,7 @@
         qDisplay.appendChild(el("p", { className: "cb-qcard-en", textContent: card.en }));
         qDisplay.appendChild(
           el("div", { className: "cb-qcard-actions" }, [
+            createSpeakBtn(card.en, "🔊 朗读英文", "btn-outline btn-sm"),
             el("button", { type: "button", className: "btn-outline btn-sm", textContent: "复制中文问题", onClick: () => copyPlainText(card.zh, "已复制中文深度问题") }),
             el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy English", onClick: () => copyPlainText(card.en, "已复制英文深度问题") }),
             el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制双语", onClick: () => copyPlainText(`${card.zh}\n${card.en}`, "已复制中英双语问题") }),
@@ -4902,6 +5053,7 @@
                     el("p", { className: "cb-qrow-en", textContent: q.en })
                   ]),
                   el("div", { className: "cb-qrow-actions" }, [
+                    createSpeakBtn(q.en, "🔊"),
                     el("button", {
                       type: "button",
                       className: "btn-ghost btn-sm",
@@ -4993,7 +5145,8 @@
                   className: "btn-ghost btn-sm preset-toggle-btn",
                   textContent: cbDateLang === "en" ? "Copy EN" : "复制邀约",
                   onClick: () => copyPlainText(inviteText, `已复制「${d.title}」邀约文案`)
-                })
+                }),
+                d.inviteEn ? createSpeakBtn(d.inviteEn, "🔊") : null
               ])
             ]),
             el("div", { className: "preset-card-badges" }, [
@@ -5030,6 +5183,14 @@
       ])
     );
     box.appendChild(el("p", { className: "vs-script-text", textContent: cbVoiceLang === "en" ? sc.en : sc.zh }));
+    if (sc.en) {
+      box.appendChild(
+        el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;" }, [
+          createSpeakBtn(sc.en, "🔊 听英文声线示范", "btn-outline btn-sm"),
+          el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(sc.en, "已复制本句英文示范") })
+        ])
+      );
+    }
   }
 
   // 4-2-6 情绪急刹稳态呼吸机
@@ -5324,6 +5485,7 @@
         spotBox.appendChild(el("p", { className: "spicy-line-cue", textContent: `声线 / 时机提示：${cur.cue}` }));
         spotBox.appendChild(
           el("div", { className: "cb-qcard-actions" }, [
+            createSpeakBtn(cur.en, "🔊 朗读英文", "btn-outline btn-sm"),
             el("button", { type: "button", className: "btn-outline btn-sm", textContent: "复制中文", onClick: () => copyPlainText(cur.zh, "已复制中文语录") }),
             el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy English", onClick: () => copyPlainText(cur.en, "已复制英文语录") }),
             el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制双语", onClick: () => copyPlainText(`${cur.zh}\n${cur.en}`, "已复制中英双语语录") }),
@@ -5393,6 +5555,7 @@
           el("p", { className: "spicy-line-en", textContent: item.en }),
           el("p", { className: "spicy-line-cue", textContent: item.cue }),
           el("div", { className: "spicy-line-actions" }, [
+            createSpeakBtn(item.en, "🔊 朗读"),
             el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制中文", onClick: () => copyPlainText(item.zh, "已复制中文语录") }),
             el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.en, "已复制英文语录") }),
             el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制双语", onClick: () => copyPlainText(`${item.zh}\n${item.en}`, "已复制中英双语语录") }),
@@ -5452,6 +5615,7 @@
     renderSpicyLines();
     renderReplyRescues();
     renderGamesAndScripts();
+    renderDailyCheckins();
   }
 
   // --------------------------------------------------------------------------
@@ -5485,6 +5649,7 @@
       el("div", { className: "rescue-reply-head" }, [
         el("span", { className: isBold ? "tag-burgundy" : "tag-sage", textContent: label }),
         el("div", { className: "rescue-copy-row" }, [
+          createSpeakBtn(enText, "🔊"),
           el("button", {
             type: "button",
             className: "btn-outline btn-sm",
@@ -5741,6 +5906,7 @@
           el("div", { className: "rescue-reply-head" }, [
             el("span", { className: "tag-sage", textContent: "开局邀约词" }),
             el("div", { className: "rescue-copy-row" }, [
+              createSpeakBtn(item.inviteEn, "🔊"),
               el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.inviteEn, "已复制英文开局邀约") }),
               el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制中文", onClick: () => copyPlainText(item.inviteZh, "已复制中文开局邀约") })
             ])
@@ -5752,6 +5918,7 @@
           el("div", { className: "rescue-reply-head" }, [
             el("span", { className: "tag-burgundy", textContent: "彩蛋奖惩" }),
             el("div", { className: "rescue-copy-row" }, [
+              createSpeakBtn(item.rewardEn, "🔊"),
               el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.rewardEn, "已复制英文奖惩彩蛋") }),
               el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制中文", onClick: () => copyPlainText(item.rewardZh, "已复制中文奖惩彩蛋") })
             ])
@@ -5817,6 +5984,7 @@
             el("div", { className: "rescue-reply-head" }, [
               el("span", { className: actIdx === 2 ? "tag-burgundy" : actIdx === 3 ? "tag-sage" : "tag-gold", textContent: act.stage }),
               el("div", { className: "rescue-copy-row" }, [
+                createSpeakBtn(act.en, "🔊"),
                 el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(act.en, `已复制 ${act.stage} 英文台词`) }),
                 el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "中文", onClick: () => copyPlainText(act.zh, `已复制 ${act.stage} 中文台词`) })
               ])
@@ -5893,6 +6061,216 @@
   }
 
   // --------------------------------------------------------------------------
+  // 渲染：8d. 60 句「跨时区早安 / 晚安 / 想你」不重样双语日签（自动匹配中叙实时时段）
+  // --------------------------------------------------------------------------
+
+  let checkinsSlotFilter = "all";
+  let checkinsToneFilter = "all";
+  let checkinsSearchQuery = "";
+  let checkinsSpotlightId = "";
+  let overviewCheckinId = "";
+
+  function detectCurrentCheckinSlot() {
+    let hostHour = new Date().getHours();
+    try {
+      const tz = state.hostTz || (CB_DATA ? CB_DATA.defaultHostTz : "Asia/Shanghai");
+      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hour12: false }).formatToParts(new Date());
+      const hPart = parts.find((p) => p.type === "hour");
+      if (hPart) hostHour = parseInt(hPart.value, 10) % 24;
+    } catch (e) {}
+    if (hostHour >= 6 && hostHour < 12) return "cn-morning";
+    if (hostHour >= 12 && hostHour < 18) return "sy-morning";
+    return "cn-night";
+  }
+
+  function getCheckinSlotMeta(slotId) {
+    if (!CHECKINS_DATA) return { id: slotId, name: "跨时区日签", short: "跨时区", windowDesc: "", hint: "" };
+    return CHECKINS_DATA.slots.find((s) => s.id === slotId) || CHECKINS_DATA.slots[0];
+  }
+
+  function getCheckinToneName(toneId) {
+    if (!CHECKINS_DATA) return "温柔笃定";
+    const found = CHECKINS_DATA.tones.find((t) => t.id === toneId);
+    return found ? found.name : "温柔笃定";
+  }
+
+  function pickSmartCheckin(slotId, avoidId) {
+    if (!CHECKINS_DATA || !CHECKINS_DATA.items.length) return null;
+    const pool = slotId && slotId !== "all"
+      ? CHECKINS_DATA.items.filter((x) => x.slot === slotId)
+      : CHECKINS_DATA.items;
+    const unsent = pool.filter((x) => !state.sentCheckins[x.id] && x.id !== avoidId);
+    const others = pool.filter((x) => x.id !== avoidId);
+    const candidates = unsent.length ? unsent : (others.length ? others : pool);
+    return candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+  }
+
+  function renderOverviewCheckinStrip() {
+    const strip = document.getElementById("overview-checkin-strip");
+    if (!strip || !CHECKINS_DATA || !CHECKINS_DATA.items.length) return;
+
+    const liveSlot = detectCurrentCheckinSlot();
+    const slotMeta = getCheckinSlotMeta(liveSlot);
+    let item = CHECKINS_DATA.items.find((x) => x.id === overviewCheckinId && x.slot === liveSlot);
+    if (!item) {
+      // 同一自然日内稳定推荐一条未发过的当前时段日签
+      const slotPool = CHECKINS_DATA.items.filter((x) => x.slot === liveSlot);
+      const unsent = slotPool.filter((x) => !state.sentCheckins[x.id]);
+      const basePool = unsent.length ? unsent : slotPool;
+      const daySeed = new Date().getDate() % basePool.length;
+      item = basePool[daySeed] || slotPool[0];
+      overviewCheckinId = item.id;
+    }
+
+    const slotBadge = document.getElementById("ov-checkin-slot-badge");
+    const toneBadge = document.getElementById("ov-checkin-tone-badge");
+    const titleEl = document.getElementById("ov-checkin-title");
+    const zhEl = document.getElementById("ov-checkin-zh");
+    const enEl = document.getElementById("ov-checkin-en");
+    if (slotBadge) slotBadge.textContent = `此刻自动匹配 · ${slotMeta.short}`;
+    if (toneBadge) toneBadge.textContent = getCheckinToneName(item.tone);
+    if (titleEl) titleEl.textContent = item.title;
+    if (zhEl) zhEl.textContent = item.zh;
+    if (enEl) enEl.textContent = item.en;
+  }
+
+  function getFilteredCheckins() {
+    if (!CHECKINS_DATA) return [];
+    const q = (checkinsSearchQuery || "").trim().toLowerCase();
+    return CHECKINS_DATA.items.filter((item) => {
+      if (checkinsSlotFilter !== "all" && item.slot !== checkinsSlotFilter) return false;
+      if (checkinsToneFilter === "unsent" && state.sentCheckins[item.id]) return false;
+      if (checkinsToneFilter === "fav" && !state.favoriteCheckins[item.id]) return false;
+      if (checkinsToneFilter !== "all" && checkinsToneFilter !== "unsent" && checkinsToneFilter !== "fav" && item.tone !== checkinsToneFilter) {
+        return false;
+      }
+      if (q) {
+        const slotMeta = getCheckinSlotMeta(item.slot);
+        const hay = `${item.title} ${item.zh} ${item.en} ${item.tip} ${slotMeta.name} ${getCheckinToneName(item.tone)} 早安 晚安 想你 日签`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderCheckinCardContent(item, idx, isSpotlight) {
+    const isSent = Boolean(state.sentCheckins[item.id]);
+    const isFav = Boolean(state.favoriteCheckins[item.id]);
+    const slotMeta = getCheckinSlotMeta(item.slot);
+    const toneCls = item.tone === "dominant" ? "tag-burgundy" : item.tone === "playful" ? "tag-gold" : "tag-sage";
+    return [
+      el("div", { className: "dynamics-card-head" }, [
+        el("div", { className: "dynamics-meta-left" }, [
+          el("span", {
+            className: isSpotlight ? "tag-gold" : "dynamics-num",
+            textContent: isSpotlight ? `☀ 此刻推荐日签 · #${String(idx).padStart(2, "0")}` : `#${String(idx).padStart(2, "0")}`
+          }),
+          el("span", { className: "tag-neutral", textContent: slotMeta.short }),
+          el("span", { className: toneCls, textContent: getCheckinToneName(item.tone) })
+        ]),
+        el("div", { className: "dynamics-actions", style: "padding-top:0;" }, [
+          el("button", {
+            type: "button",
+            className: "btn-ghost btn-sm",
+            textContent: isFav ? "★" : "☆",
+            "aria-label": isFav ? "取消收藏日签" : "收藏本句日签",
+            onClick: () => {
+              state.favoriteCheckins[item.id] = !isFav;
+              saveState();
+              renderDailyCheckins();
+              showToast(state.favoriteCheckins[item.id] ? "已收藏至实战口袋" : "已取消收藏");
+            }
+          }),
+          el("button", {
+            type: "button",
+            className: `btn-outline btn-sm preset-toggle-btn${isSent ? " is-added" : ""}`,
+            textContent: isSent ? "✓ 已发过" : "标已发",
+            onClick: () => {
+              state.sentCheckins[item.id] = !isSent;
+              saveState();
+              renderDailyCheckins();
+              renderOverviewCheckinStrip();
+              showToast(state.sentCheckins[item.id] ? "已标记为已发过（换一句将优先避开）" : "已取消已发标记");
+            }
+          })
+        ])
+      ]),
+      el("h3", { className: "dynamics-title", textContent: item.title }),
+      el("p", { className: "rescue-reply-zh", textContent: item.zh }),
+      el("p", { className: "rescue-reply-en", textContent: item.en }),
+      el("p", { className: "game-tip-line", textContent: `发送建议：${item.tip}` }),
+      el("div", { className: "checkin-card-actions" }, [
+        createSpeakBtn(item.en, "🔊 听发音", "btn-outline btn-sm"),
+        el("button", { type: "button", className: "btn-primary btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.en, "已复制英文日签") }),
+        el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制中文", onClick: () => copyPlainText(item.zh, "已复制中文日签") }),
+        el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "双语", onClick: () => copyPlainText(`${item.en}\n${item.zh}`, "已复制中英双语日签") })
+      ])
+    ];
+  }
+
+  function renderDailyCheckins() {
+    if (!CHECKINS_DATA) return;
+    const grid = document.getElementById("checkins-cards-grid");
+    const spotlight = document.getElementById("checkins-spotlight-display");
+    if (!grid || !spotlight) return;
+
+    const allItems = CHECKINS_DATA.items;
+    const liveSlot = detectCurrentCheckinSlot();
+    const liveMeta = getCheckinSlotMeta(liveSlot);
+    const sentCnt = allItems.filter((x) => state.sentCheckins[x.id]).length;
+    const favCnt = allItems.filter((x) => state.favoriteCheckins[x.id]).length;
+
+    const autoPill = document.getElementById("checkins-auto-slot-pill");
+    if (autoPill) autoPill.textContent = `此刻自动匹配：${liveMeta.name}`;
+    const slotHint = document.getElementById("checkins-slot-hint");
+    if (slotHint) {
+      const displayMeta = checkinsSlotFilter === "all" ? liveMeta : getCheckinSlotMeta(checkinsSlotFilter);
+      slotHint.textContent = `${displayMeta.windowDesc} · ${displayMeta.hint}`;
+    }
+    const sentPill = document.getElementById("checkins-sent-pill");
+    if (sentPill) sentPill.textContent = `已发过 ${sentCnt} / ${allItems.length}`;
+    const favPill = document.getElementById("checkins-fav-pill");
+    if (favPill) favPill.textContent = `已收藏 ${favCnt} 句`;
+
+    const filtered = getFilteredCheckins();
+
+    // 1. 顶部此刻聚焦日签台
+    const livePool = checkinsSlotFilter === "all"
+      ? allItems.filter((x) => x.slot === liveSlot)
+      : filtered;
+    const spot = allItems.find((x) => x.id === checkinsSpotlightId) || livePool[0] || allItems[0];
+    if (spot) {
+      checkinsSpotlightId = spot.id;
+      const spotIdx = allItems.findIndex((x) => x.id === spot.id) + 1;
+      spotlight.innerHTML = "";
+      renderCheckinCardContent(spot, spotIdx, true).forEach((n) => spotlight.appendChild(n));
+    }
+
+    // 2. 60 句卡片网格
+    grid.innerHTML = "";
+    if (filtered.length === 0) {
+      grid.appendChild(
+        el("div", {
+          className: "card empty-state",
+          style: "grid-column:1 / -1;",
+          textContent: "当前筛选条件下暂无匹配日签，试试切回「全部时段」或清空关键词。"
+        })
+      );
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    filtered.forEach((item) => {
+      const idx = allItems.findIndex((x) => x.id === item.id) + 1;
+      const isSent = Boolean(state.sentCheckins[item.id]);
+      frag.appendChild(
+        el("article", { className: `checkin-card${isSent ? " is-sent" : ""}`, id: `checkin-card-${item.id}` }, renderCheckinCardContent(item, idx, false))
+      );
+    });
+    grid.appendChild(frag);
+  }
+
+  // --------------------------------------------------------------------------
   // ★ 我的实战口袋（全站收藏总汇 + 自定义私房话术管理）
   // --------------------------------------------------------------------------
 
@@ -5910,7 +6288,10 @@
     const gamesCnt = GAMES_DATA
       ? [...GAMES_DATA.games, ...GAMES_DATA.scripts].filter((x) => state.favoriteGames && state.favoriteGames[x.id]).length
       : 0;
-    return { customCnt, rescueCnt, spicyCnt, dynCnt, gamesCnt, total: customCnt + rescueCnt + spicyCnt + dynCnt + gamesCnt };
+    const checkinsCnt = CHECKINS_DATA
+      ? CHECKINS_DATA.items.filter((x) => state.favoriteCheckins && state.favoriteCheckins[x.id]).length
+      : 0;
+    return { customCnt, rescueCnt, spicyCnt, dynCnt, gamesCnt, checkinsCnt, total: customCnt + rescueCnt + spicyCnt + dynCnt + gamesCnt + checkinsCnt };
   }
 
   function updatePocketBadges() {
@@ -5929,7 +6310,7 @@
     const c = getPocketCounts();
     updatePocketBadges();
     if (sub) {
-      sub.textContent = `共 ${c.total} 条：私房 ${c.customCnt} · 急救 ${c.rescueCnt} · 语录 ${c.spicyCnt} · 博弈 ${c.dynCnt} · 游戏剧本 ${c.gamesCnt}`;
+      sub.textContent = `共 ${c.total} 条：私房 ${c.customCnt} · 急救 ${c.rescueCnt} · 语录 ${c.spicyCnt} · 博弈 ${c.dynCnt} · 游戏剧本 ${c.gamesCnt} · 日签 ${c.checkinsCnt}`;
     }
 
     const q = (pocketSearchQuery || "").trim().toLowerCase();
@@ -5942,6 +6323,7 @@
         if (q && !hay.includes(q)) return;
         const copyBtns = [];
         if (item.en) {
+          copyBtns.push(createSpeakBtn(item.en, "🔊"));
           copyBtns.push(el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.en, "已复制英文私房话术") }));
         }
         if (item.zh) {
@@ -6012,7 +6394,9 @@
               el("p", { className: "pocket-card-note", textContent: `稳重版：${item.replyCalmZh}` }),
               el("p", { className: "pocket-card-note", textContent: `高位版：${item.replyBoldZh}` }),
               el("div", { className: "rescue-copy-row" }, [
+                createSpeakBtn(item.replyCalmEn, "🔊 稳重"),
                 el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy 稳重 EN", onClick: () => copyPlainText(item.replyCalmEn, "已复制稳重版英文回复") }),
+                createSpeakBtn(item.replyBoldEn, "🔊 高位"),
                 el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy 高位 EN", onClick: () => copyPlainText(item.replyBoldEn, "已复制高位版英文回复") }),
                 el("button", {
                   type: "button",
@@ -6064,6 +6448,7 @@
               el("p", { className: "pocket-card-zh", textContent: item.zh }),
               el("p", { className: "pocket-card-en", textContent: item.en }),
               el("div", { className: "rescue-copy-row" }, [
+                createSpeakBtn(item.en, "🔊"),
                 el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.en, "已复制英文语录") }),
                 el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制中文", onClick: () => copyPlainText(item.zh, "已复制中文语录") }),
                 el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "双语", onClick: () => copyPlainText(`${item.en}\n${item.zh}`, "已复制双语语录") })
@@ -6105,6 +6490,7 @@
                 el("p", { className: "pocket-card-zh", style: "font-weight:600;", textContent: item.title }),
                 el("p", { className: "pocket-card-note", textContent: zhCopy }),
                 el("div", { className: "rescue-copy-row" }, [
+                  createSpeakBtn(enCopy, "🔊"),
                   el("button", { type: "button", className: "btn-outline btn-sm", textContent: isScript ? "Copy 开场 EN" : "Copy 邀约 EN", onClick: () => copyPlainText(enCopy, "已复制英文开场话术") }),
                   el("button", {
                     type: "button",
@@ -6118,6 +6504,62 @@
                         activateTab(document.getElementById("cbtab-games"), false);
                         renderGamesAndScripts();
                         document.getElementById(`game-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      });
+                    }
+                  })
+                ])
+              ])
+            );
+          });
+      }
+
+      // 3c. 已收藏的跨时区早安/晚安/想你双语日签
+      if (CHECKINS_DATA) {
+        CHECKINS_DATA.items
+          .filter((x) => state.favoriteCheckins && state.favoriteCheckins[x.id])
+          .forEach((item) => {
+            const slotMeta = getCheckinSlotMeta(item.slot);
+            const hay = `${item.title} ${item.zh} ${item.en} ${slotMeta.name} 早安 晚安 想你 日签`.toLowerCase();
+            if (q && !hay.includes(q)) return;
+            cards.push(
+              el("article", { className: "pocket-card is-spicy" }, [
+                el("div", { className: "dynamics-card-head" }, [
+                  el("div", { className: "dynamics-meta-left" }, [
+                    el("span", { className: "tag-gold", textContent: "收藏日签" }),
+                    el("span", { className: "tag-neutral", textContent: slotMeta.short })
+                  ]),
+                  el("button", {
+                    type: "button",
+                    className: "btn-ghost btn-sm",
+                    textContent: "取消收藏",
+                    onClick: () => {
+                      state.favoriteCheckins[item.id] = false;
+                      saveState();
+                      renderDailyCheckins();
+                      renderPocketDialog();
+                      showToast("已取消收藏");
+                    }
+                  })
+                ]),
+                el("p", { className: "pocket-card-zh", style: "font-weight:600;", textContent: item.title }),
+                el("p", { className: "pocket-card-note", textContent: item.zh }),
+                el("p", { className: "pocket-card-en", textContent: item.en }),
+                el("div", { className: "rescue-copy-row" }, [
+                  createSpeakBtn(item.en, "🔊"),
+                  el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.en, "已复制英文日签") }),
+                  el("button", {
+                    type: "button",
+                    className: "btn-ghost btn-sm",
+                    textContent: "打开原卡",
+                    onClick: () => {
+                      document.getElementById("pocket-dialog")?.close("jump");
+                      checkinsSlotFilter = "all";
+                      checkinsToneFilter = "all";
+                      checkinsSpotlightId = item.id;
+                      switchView("crossborder", () => {
+                        activateTab(document.getElementById("cbtab-checkins"), false);
+                        renderDailyCheckins();
+                        document.getElementById(`checkin-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
                       });
                     }
                   })
@@ -6995,6 +7437,38 @@
       });
     }
 
+    // 4h. 检索 60 句跨时区早安/晚安/想你双语日签（scope: spicy）
+    if (want("spicy") && CHECKINS_DATA && (q || matchAllWhenScoped("spicy"))) {
+      CHECKINS_DATA.items.forEach((item) => {
+        const slotMeta = getCheckinSlotMeta(item.slot);
+        const hay = `${item.title} ${item.zh} ${item.en} ${item.tip} ${slotMeta.name} ${getCheckinToneName(item.tone)} 早安 晚安 想你 日签`.toLowerCase();
+        if (!q || hay.includes(q)) {
+          hits.push({
+            scope: "spicy",
+            type: "跨时区日签",
+            tagCls: "tag-gold",
+            title: item.title,
+            snippet: `${slotMeta.short} · ${item.zh.slice(0, 52)}`,
+            onSelect: () => {
+              checkinsSlotFilter = "all";
+              checkinsToneFilter = "all";
+              checkinsSearchQuery = "";
+              checkinsSpotlightId = item.id;
+              const ci = document.getElementById("checkins-search-input");
+              if (ci) ci.value = "";
+              document.querySelectorAll("#checkins-slot-filter .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.cslot === "all"));
+              document.querySelectorAll("#checkins-tone-filter .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.ctone === "all"));
+              switchView("crossborder", () => {
+                activateTab(document.getElementById("cbtab-checkins"), false);
+                renderDailyCheckins();
+                document.getElementById(`checkin-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+              });
+            }
+          });
+        }
+      });
+    }
+
     // 5. 检索五段位认证考试（scope: guide）
     if (want("guide") && EXAM_DATA && q) {
       EXAM_DATA.tiers.forEach((tier) => {
@@ -7163,6 +7637,7 @@
     if (!overlay) return;
     const show = typeof forceState === "boolean" ? forceState : overlay.hidden;
     if (show) {
+      stopSpeaking();
       document.querySelectorAll("dialog[open]").forEach((dlg) => dlg.close("discreet"));
       hideLockScreen();
       overlay.hidden = false;
@@ -7319,6 +7794,13 @@
       switchView("crossborder", () => {
         activateTab(document.getElementById("cbtab-games"), false);
         renderGamesAndScripts();
+      });
+    });
+    document.getElementById("mobile-jump-checkins-btn")?.addEventListener("click", () => {
+      if (mobileMoreDialog && mobileMoreDialog.open) mobileMoreDialog.close("nav");
+      switchView("crossborder", () => {
+        activateTab(document.getElementById("cbtab-checkins"), false);
+        renderDailyCheckins();
       });
     });
     document.getElementById("mobile-open-tutorial-btn")?.addEventListener("click", () => {
@@ -8204,6 +8686,94 @@
     const tutorialDlg = document.getElementById("tutorial-dialog");
     tutorialDlg?.addEventListener("close", () => {
       tutorialDlg.returnValue = "";
+    });
+
+    // 英文语音朗读语速偏好 & 试听按钮
+    document.querySelectorAll('input[name="speech-rate"]').forEach((radio) => {
+      radio.addEventListener("change", (e) => {
+        const rate = parseFloat(e.target.value);
+        if (!Number.isNaN(rate)) {
+          saveSpeechRate(rate);
+          showToast(`英文朗读语速已切换为 ${rate}×`);
+        }
+      });
+    });
+    document.getElementById("speech-test-btn")?.addEventListener("click", (e) => {
+      speakEnglishText("Good evening, sweetheart. Take a slow breath—I'm right here with you.", e.currentTarget);
+    });
+
+    // 首页「此刻跨时区双语日签」速发条事件绑定
+    document.getElementById("ov-checkin-speak-btn")?.addEventListener("click", (e) => {
+      const item = CHECKINS_DATA && CHECKINS_DATA.items.find((x) => x.id === overviewCheckinId);
+      if (item) speakEnglishText(item.en, e.currentTarget);
+    });
+    document.getElementById("ov-checkin-copy-btn")?.addEventListener("click", () => {
+      const item = CHECKINS_DATA && CHECKINS_DATA.items.find((x) => x.id === overviewCheckinId);
+      if (item) copyPlainText(item.en, "已复制此刻英文日签");
+    });
+    document.getElementById("ov-checkin-next-btn")?.addEventListener("click", () => {
+      const liveSlot = detectCurrentCheckinSlot();
+      const next = pickSmartCheckin(liveSlot, overviewCheckinId);
+      if (next) {
+        overviewCheckinId = next.id;
+        renderOverviewCheckinStrip();
+        showToast("已为你换一句当前时段双语日签");
+      }
+    });
+    document.getElementById("ov-checkin-more-btn")?.addEventListener("click", () => {
+      const liveSlot = detectCurrentCheckinSlot();
+      checkinsSlotFilter = liveSlot;
+      if (overviewCheckinId) checkinsSpotlightId = overviewCheckinId;
+      document.querySelectorAll("#checkins-slot-filter .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.cslot === liveSlot));
+      switchView("crossborder", () => {
+        activateTab(document.getElementById("cbtab-checkins"), false);
+        renderDailyCheckins();
+      });
+    });
+
+    // 60 句跨时区早安/晚安/想你双语日签面板事件绑定
+    document.querySelectorAll("#checkins-slot-filter .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        checkinsSlotFilter = chip.dataset.cslot;
+        document.querySelectorAll("#checkins-slot-filter .chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+        const pick = pickSmartCheckin(checkinsSlotFilter, "");
+        if (pick) checkinsSpotlightId = pick.id;
+        renderDailyCheckins();
+      });
+    });
+    document.querySelectorAll("#checkins-tone-filter .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        checkinsToneFilter = chip.dataset.ctone;
+        document.querySelectorAll("#checkins-tone-filter .chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+        renderDailyCheckins();
+      });
+    });
+    document.getElementById("checkins-search-input")?.addEventListener("input", (e) => {
+      checkinsSearchQuery = e.target.value;
+      renderDailyCheckins();
+    });
+    document.getElementById("checkins-match-now-btn")?.addEventListener("click", () => {
+      const liveSlot = detectCurrentCheckinSlot();
+      checkinsSlotFilter = liveSlot;
+      checkinsToneFilter = "all";
+      checkinsSearchQuery = "";
+      const si = document.getElementById("checkins-search-input");
+      if (si) si.value = "";
+      document.querySelectorAll("#checkins-slot-filter .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.cslot === liveSlot));
+      document.querySelectorAll("#checkins-tone-filter .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.ctone === "all"));
+      const pick = pickSmartCheckin(liveSlot, checkinsSpotlightId);
+      if (pick) checkinsSpotlightId = pick.id;
+      renderDailyCheckins();
+      showToast(`已自动对齐此刻时段：${getCheckinSlotMeta(liveSlot).short}`);
+    });
+    document.getElementById("checkins-draw-btn")?.addEventListener("click", () => {
+      const targetSlot = checkinsSlotFilter === "all" ? detectCurrentCheckinSlot() : checkinsSlotFilter;
+      const pick = pickSmartCheckin(targetSlot, checkinsSpotlightId);
+      if (pick) {
+        checkinsSpotlightId = pick.id;
+        renderDailyCheckins();
+        showToast(`已换一句：「${pick.title}」`);
+      }
     });
   }
 

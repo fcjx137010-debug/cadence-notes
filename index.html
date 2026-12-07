@@ -291,6 +291,25 @@
           <button type="button" class="btn-outline btn-sm" data-jump="crossborder">打开跨国工具 →</button>
         </section>
 
+        <!-- 此刻跨时区自动匹配早安/晚安/想你双语日签速发条 -->
+        <section id="overview-checkin-strip" class="card ov-checkin-strip" aria-label="此刻跨时区双语日签">
+          <div class="ov-checkin-top">
+            <div class="ov-checkin-badges">
+              <span id="ov-checkin-slot-badge" class="tag-gold">此刻匹配中…</span>
+              <span id="ov-checkin-tone-badge" class="tag-neutral">双语日签</span>
+              <span id="ov-checkin-title" class="ov-checkin-title"></span>
+            </div>
+            <div class="ov-checkin-actions">
+              <button type="button" id="ov-checkin-speak-btn" class="btn-outline btn-sm speak-en-btn">🔊 朗读</button>
+              <button type="button" id="ov-checkin-copy-btn" class="btn-primary btn-sm">Copy EN</button>
+              <button type="button" id="ov-checkin-next-btn" class="btn-ghost btn-sm">换一句 ↻</button>
+              <button type="button" id="ov-checkin-more-btn" class="btn-ghost btn-sm">全部 60 句 →</button>
+            </div>
+          </div>
+          <p id="ov-checkin-zh" class="ov-checkin-zh"></p>
+          <p id="ov-checkin-en" class="ov-checkin-en"></p>
+        </section>
+
         <!-- 每日心法 + 智能今日焦点双栏 -->
         <div class="hero-duo">
           <article class="quote-banner">
@@ -1204,22 +1223,25 @@
         <div class="tabs-wrapper" data-tabgroup="crossborder">
           <div class="tablist" role="tablist" aria-label="跨国纯线上工具切换">
             <button type="button" role="tab" id="cbtab-clock" class="tab-btn" aria-selected="true" tabindex="0">
-              双时区与连麦窗
+              双时区连麦窗
             </button>
             <button type="button" role="tab" id="cbtab-dates" class="tab-btn" aria-selected="false" tabindex="-1">
-              约会 (30) 与对话卡 (100)
+              约会与对话 (130)
             </button>
             <button type="button" role="tab" id="cbtab-voice" class="tab-btn" aria-selected="false" tabindex="-1">
-              呼吸与声音自检 (20)
+              呼吸与声音 (20)
             </button>
             <button type="button" role="tab" id="cbtab-spicy" class="tab-btn" aria-selected="false" tabindex="-1">
-              调戏与 S 语录 (250)
+              调戏与 S (250)
             </button>
             <button type="button" role="tab" id="cbtab-rescue" class="tab-btn" aria-selected="false" tabindex="-1">
               回复急救 (100)
             </button>
             <button type="button" role="tab" id="cbtab-games" class="tab-btn" aria-selected="false" tabindex="-1">
               游戏与剧本 (40)
+            </button>
+            <button type="button" role="tab" id="cbtab-checkins" class="tab-btn" aria-selected="false" tabindex="-1">
+              早晚安日签 (60)
             </button>
           </div>
 
@@ -1601,6 +1623,58 @@
               <div id="games-cards-grid" class="games-grid"></div>
             </div>
           </div>
+
+          <!-- Panel 7: 60 句「跨时区早安 / 晚安 / 想你」不重样双语日签库 -->
+          <div role="tabpanel" aria-labelledby="cbtab-checkins" id="cbpanel-checkins" hidden="until-found">
+            <div class="tabpanel-inner">
+              <section class="card spicy-spotlight-card" aria-labelledby="checkins-studio-title">
+                <div class="card-head">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                      <h2 id="checkins-studio-title" class="card-title">跨时区早安 / 晚安 / 想你双语日签（60 句）</h2>
+                      <span id="checkins-auto-slot-pill" class="tag-gold">此刻自动匹配中…</span>
+                      <span id="checkins-sent-pill" class="tag-sage">已发过 0 / 60</span>
+                      <span id="checkins-fav-pill" class="tag-neutral">已收藏 0 句</span>
+                    </div>
+                    <p id="checkins-slot-hint" class="card-sub">按中国 (UTC+8) ⇄ 叙利亚 (UTC+3) 三大真实作息时段自动匹配，全句支持一键 🔊 听标准发音与 Copy EN 直发。</p>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <button type="button" id="checkins-match-now-btn" class="btn-outline btn-sm">自动对齐此刻时段</button>
+                    <button type="button" id="checkins-draw-btn" class="btn-primary btn-sm">🎲 换一句推荐</button>
+                  </div>
+                </div>
+
+                <!-- 三大跨时区时段筛选 -->
+                <div class="filter-bar" id="checkins-slot-filter" role="group" aria-label="按中叙作息时段筛选日签">
+                  <button type="button" class="chip is-active" data-cslot="all">全部时段 (60)</button>
+                  <button type="button" class="chip" data-cslot="cn-morning">中国早 ⇄ 叙利亚夜 (20)</button>
+                  <button type="button" class="chip" data-cslot="sy-morning">叙利亚早 ⇄ 中国午 (20)</button>
+                  <button type="button" class="chip" data-cslot="cn-night">中国晚 ⇄ 叙利亚晚 (20)</button>
+                </div>
+
+                <!-- 语气 + 状态 + 关键词检索 -->
+                <div class="spicy-controls-row">
+                  <div class="filter-bar" id="checkins-tone-filter" style="margin-bottom:0;" role="group" aria-label="按语气与状态筛选日签">
+                    <button type="button" class="chip is-active" data-ctone="all">全部语气</button>
+                    <button type="button" class="chip" data-ctone="warm">温柔笃定</button>
+                    <button type="button" class="chip" data-ctone="playful">俏皮拉扯</button>
+                    <button type="button" class="chip" data-ctone="dominant">轻主导宠溺</button>
+                    <button type="button" class="chip" data-ctone="unsent">未发过</button>
+                    <button type="button" class="chip" data-ctone="fav">⭐ 收藏</button>
+                  </div>
+                  <div class="glossary-search-box">
+                    <label for="checkins-search-input" class="visually-hidden">搜索早安晚安想你日签</label>
+                    <input type="search" id="checkins-search-input" placeholder="搜索关键词（如：咖啡、熬夜、起床、想你、梦里…）">
+                  </div>
+                </div>
+
+                <!-- 顶部此刻聚焦日签台 -->
+                <div id="checkins-spotlight-display" class="dynamics-spotlight"></div>
+              </section>
+
+              <div id="checkins-cards-grid" class="games-grid"></div>
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -1682,6 +1756,9 @@
       </button>
       <button type="button" id="mobile-jump-games-btn" class="btn-outline mobile-sheet-full-btn">
         🎮 直达 40 套线上升温游戏与互动剧本
+      </button>
+      <button type="button" id="mobile-jump-checkins-btn" class="btn-outline mobile-sheet-full-btn">
+        ☀ 直达 60 句跨时区早安/晚安双语日签
       </button>
 
       <div class="mobile-more-actions">
@@ -1926,6 +2003,28 @@
             </label>
           </div>
         </div>
+
+        <div class="speech-pref-block">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:14px 0 4px;">
+            <h3 class="field-label" style="margin:0;">英文语音朗读语速 🔊</h3>
+            <button type="button" id="speech-test-btn" class="btn-outline btn-sm speak-en-btn">🔊 试听一句</button>
+          </div>
+          <p class="card-sub" style="margin:0 0 8px;">全站英文话术支持一键点击 🔊 跟读发音（使用本机系统语音，不上传网络）。</p>
+          <div class="theme-radio-group" role="radiogroup" aria-label="英文朗读语速选择">
+            <label class="theme-option">
+              <input type="radio" name="speech-rate" value="0.82">
+              <span>慢速跟读 (0.82×)</span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="speech-rate" value="0.95" checked>
+              <span>自然磁感 (0.95×)</span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="speech-rate" value="1.08">
+              <span>流畅连麦 (1.08×)</span>
+            </label>
+          </div>
+        </div>
       </section>
 
       <!-- 本地 4 位隐私密码配置（同时守护隐私伪装退出与启动锁屏） -->
@@ -2100,6 +2199,7 @@
   <script src="dynamics-data.js"></script>
   <script src="reply-rescue-data.js"></script>
   <script src="playbooks-games-data.js"></script>
+  <script src="daily-checkins-data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

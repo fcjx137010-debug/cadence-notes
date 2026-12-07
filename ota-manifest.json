@@ -1,21 +1,21 @@
 {
-  "version": "2026.12.07.1428",
-  "builtAt": "2026-12-07T06:28:14.843Z",
+  "version": "2026.12.07.2300",
+  "builtAt": "2026-12-07T15:00:26.382Z",
   "files": [
     {
       "path": "index.html",
-      "sha256": "e0cc4a12f747ecf2fc6c11496b6341e06ea6d7e5fb657692bb600febc3ca3ac8",
-      "size": 124669
+      "sha256": "96f9d5851e24d9b0f531f47aa3091b8d1f9406038884591389b07f0bc6a7b369",
+      "size": 131279
     },
     {
       "path": "styles.css",
-      "sha256": "819704a0a689725428d1c23f18e7135fe8e4870ff86dde1aa3e99e271e0e33a1",
-      "size": 132240
+      "sha256": "5ed5762c059654575e7daa5802f78db2ee44d5a4caffae320fc038173a4e4c02",
+      "size": 134876
     },
     {
       "path": "app.js",
-      "sha256": "ebf55c1794bf02bcafd685818a696bf1a5f8c38b2b887fef680ba7375d97459b",
-      "size": 367063
+      "sha256": "bf08fb627cf72550ce9ace3a4c585a930519b740751b531045cef200568f9a50",
+      "size": 393018
     },
     {
       "path": "data.js",
@@ -63,14 +63,19 @@
       "size": 60608
     },
     {
+      "path": "daily-checkins-data.js",
+      "sha256": "d48b9a2b2b723fb0132c9b50f92027395f084f5f1994d94f5c24cf703460beca",
+      "size": 35109
+    },
+    {
       "path": "manifest.webmanifest",
       "sha256": "917aea5fbbf2632fa5d3267cec4486879b74299b5e2547c4ac880e1f0b7ffc7f",
       "size": 1640
     },
     {
       "path": "sw.js",
-      "sha256": "a890edb6fb36500ecffb614f57186503a8c6ad40fa7114d897e8e599476206bb",
-      "size": 4342
+      "sha256": "3cd8ac7ed487d93b780c99e190d2e92b16cd17d07cea03260ca90223d103ebcd",
+      "size": 4372
     },
     {
       "path": "icons/icon-192.png",

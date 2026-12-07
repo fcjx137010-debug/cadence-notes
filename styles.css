@@ -6563,3 +6563,131 @@ body {
     padding: 13px 14px;
   }
 }
+
+/* ==========================================================================
+   全站英文一键朗读 🔊 + 跨时区早安/晚安/想你双语日签 (60)
+   ========================================================================== */
+
+.speak-en-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.speak-en-btn.is-speaking {
+  border-color: var(--brand-burgundy);
+  background: var(--brand-burgundy-soft);
+  color: var(--brand-burgundy);
+  font-weight: 600;
+}
+
+.ov-checkin-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border-color: color-mix(in srgb, var(--brand-gold) 36%, var(--border-color));
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--brand-gold) 7%, var(--bg-surface)) 0%,
+    var(--bg-surface) 60%
+  );
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ov-checkin-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ov-checkin-badges {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ov-checkin-title {
+  font-size: calc(13px * var(--ts));
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ov-checkin-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ov-checkin-zh {
+  margin: 0;
+  font-size: calc(13.2px * var(--ts));
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+.ov-checkin-en {
+  margin: 0;
+  font-size: calc(12.6px * var(--ts));
+  line-height: 1.5;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.checkin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 15px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.checkin-card:nth-child(n + 5) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 220px;
+}
+
+.checkin-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 8px 20px -14px rgba(0, 0, 0, 0.14);
+}
+
+.checkin-card.is-sent {
+  border-color: color-mix(in srgb, var(--brand-sage) 48%, var(--border-color));
+  background: color-mix(in srgb, var(--brand-sage) 4%, var(--bg-surface));
+}
+
+.checkin-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+@media (max-width: 960px) {
+  .ov-checkin-strip {
+    padding: 12px 14px;
+    gap: 7px;
+  }
+
+  .checkin-card {
+    padding: 13px 14px;
+  }
+}
