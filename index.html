@@ -129,6 +129,7 @@
       <div class="mobile-topbar-actions">
         <button type="button" id="mobile-pocket-btn" class="mobile-icon-btn is-pocket" aria-label="打开我的实战口袋与私房话术">
           <span aria-hidden="true">★</span>
+          <span id="mobile-topbar-pocket-badge" class="mobile-icon-badge" hidden>0</span>
         </button>
         <button type="button" id="mobile-search-btn" class="mobile-icon-btn" aria-label="全局快速搜索">
           <span aria-hidden="true">⌕</span>
@@ -288,7 +289,10 @@
             <span id="ov-window-badge" class="tag-sage">加载时区状态…</span>
             <span id="ov-window-tip" class="clock-tip-text"></span>
           </div>
-          <button type="button" class="btn-outline btn-sm" data-jump="crossborder">打开跨国工具 →</button>
+          <div class="dual-clock-actions">
+            <button type="button" id="ov-open-call-hud-btn" class="btn-primary btn-sm">🎙 连麦提词板</button>
+            <button type="button" class="btn-outline btn-sm" data-jump="crossborder">打开跨国工具 →</button>
+          </div>
         </section>
 
         <!-- 此刻跨时区自动匹配早安/晚安/想你双语日签速发条 -->
@@ -1216,6 +1220,7 @@
             <h1 id="cb-heading" class="view-title">双时区黄金窗口、约会策展与声音稳态训练</h1>
           </div>
           <div class="header-actions">
+            <button type="button" id="cb-open-call-hud-btn" class="btn-primary btn-sm">🎙 连麦提词板</button>
             <span id="cb-live-status-pill" class="tag-sage">实时同步中</span>
           </div>
         </header>
@@ -1742,7 +1747,10 @@
       </div>
 
       <!-- 直达实战口袋、250 句语录、150 条博弈法则与 100 场景急救库 -->
-      <button type="button" id="mobile-open-pocket-btn" class="btn-primary mobile-sheet-full-btn">
+      <button type="button" id="mobile-open-call-hud-btn" class="btn-primary mobile-sheet-full-btn">
+        🎙 打开「连麦随身提词板」（一屏同看画像 / 游戏 / 话术）
+      </button>
+      <button type="button" id="mobile-open-pocket-btn" class="btn-outline mobile-sheet-full-btn">
         ★ 我的实战口袋（收藏总汇 + 私房话术 · <span id="mobile-pocket-count">0</span>）
       </button>
       <button type="button" id="mobile-jump-spicy-btn" class="btn-outline mobile-sheet-full-btn">
@@ -1847,6 +1855,8 @@
           <button type="button" class="chip" data-pfilter="custom">私房自建</button>
           <button type="button" class="chip" data-pfilter="rescue">收藏急救</button>
           <button type="button" class="chip" data-pfilter="spicy">收藏语录</button>
+          <button type="button" class="chip" data-pfilter="games">游戏剧本</button>
+          <button type="button" class="chip" data-pfilter="checkins">跨时区日签</button>
           <button type="button" class="chip" data-pfilter="dynamics">收藏博弈</button>
         </div>
         <div class="glossary-search-box" style="width:100%;">
@@ -1854,6 +1864,15 @@
           <input type="search" id="pocket-search-input" placeholder="搜口袋里的私房话术或收藏关键词…">
         </div>
       </div>
+
+      <!-- 最近复制 5 条快捷回顾条（纯本地记忆，1 秒再复制或朗读） -->
+      <section id="pocket-recent-strip" class="pocket-recent-strip" aria-label="最近复制的话术记录" hidden>
+        <div class="pocket-recent-head">
+          <span class="tag-neutral">🕒 最近复制（最多 5 条）</span>
+          <button type="button" id="pocket-clear-recent-btn" class="btn-ghost btn-sm">清空历史</button>
+        </div>
+        <div id="pocket-recent-list" class="pocket-recent-list"></div>
+      </section>
 
       <div id="pocket-items-list" class="pocket-items-list"></div>
     </div>
@@ -2024,6 +2043,12 @@
               <span>流畅连麦 (1.08×)</span>
             </label>
           </div>
+          <div class="field" style="margin-top:10px;">
+            <label for="speech-voice-select" class="field-label">英语朗读音色（自动识别本机可用系统语音）</label>
+            <select id="speech-voice-select">
+              <option value="auto">智能优选清晰英语音色（默认）</option>
+            </select>
+          </div>
         </div>
       </section>
 
@@ -2172,6 +2197,81 @@
         <span class="card-sub" style="margin:0;">随时可从侧边栏或「更多」重新打开本手册</span>
         <button type="button" class="btn-primary btn-sm" data-close-dialog="tutorial-dialog">开始使用</button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- 弹窗 6：🎙 连麦随身提词板（一屏同看：计时器 + 她的安心开关/雷区 + 今晚游戏/剧本 + 随身收藏话术） -->
+  <dialog id="call-hud-dialog" class="modal-dialog modal-xl" closedby="any" aria-labelledby="call-hud-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="call-hud-title" class="dialog-title">🎙 连麦随身提词板</h1>
+        <p class="card-sub" style="margin:2px 0 0;">语音 / 视频通话免切页驾驶舱 · 一屏看清她的偏好、互动剧本与一键 🔊/Copy EN 话术</p>
+      </div>
+      <button type="button" class="icon-close-btn" data-close-dialog="call-hud-dialog" aria-label="关闭窗口" autofocus>✕</button>
+    </div>
+    <div class="dialog-body call-hud-body">
+      <!-- 顶部连麦计时器 + 中叙时间 + 当前安全词 -->
+      <section class="call-hud-bar" aria-label="连麦实时状态与计时器">
+        <div class="call-hud-timer-group">
+          <span class="tag-burgundy">ON AIR · 连麦计时</span>
+          <strong id="call-hud-timer" class="call-hud-clock">00:00</strong>
+          <button type="button" id="call-hud-timer-toggle" class="btn-primary btn-sm">开始计时</button>
+          <button type="button" id="call-hud-timer-reset" class="btn-ghost btn-sm">归零</button>
+          <button type="button" id="call-hud-to-journal-btn" class="btn-outline btn-sm">结束去复盘 →</button>
+        </div>
+        <div class="call-hud-meta-group">
+          <span id="call-hud-tz-pill" class="tag-sage">实时双时区同步中</span>
+          <div id="call-hud-safewords" class="call-hud-safewords"></div>
+        </div>
+      </section>
+
+      <!-- 主驾驶舱双栏网格（手机端自动单列） -->
+      <div class="call-hud-grid">
+        <!-- 左栏：她的安心开关 & 避雷点 + 随身快捷话术 -->
+        <div class="call-hud-col">
+          <section class="call-hud-panel" aria-labelledby="call-hud-partner-h">
+            <div class="call-hud-panel-head">
+              <h2 id="call-hud-partner-h" class="call-hud-panel-title">她的安心开关 &amp; 避雷备忘</h2>
+              <button type="button" id="call-hud-edit-partner-btn" class="btn-ghost btn-sm">编辑画像 →</button>
+            </div>
+            <div id="call-hud-partner-box" class="call-hud-partner-box"></div>
+          </section>
+
+          <section class="call-hud-panel" aria-labelledby="call-hud-lines-h">
+            <div class="call-hud-panel-head">
+              <h2 id="call-hud-lines-h" class="call-hud-panel-title">随身话术快调（收藏 / 最近 / 精选）</h2>
+              <button type="button" id="call-hud-open-pocket-btn" class="btn-ghost btn-sm">打开口袋 →</button>
+            </div>
+            <div id="call-hud-lines-box" class="call-hud-lines-box"></div>
+          </section>
+        </div>
+
+        <!-- 右栏：今晚互动主推台（小游戏 / 四幕剧本 / 破冰对话卡一键切换） -->
+        <div class="call-hud-col">
+          <section class="call-hud-panel" aria-labelledby="call-hud-activity-h">
+            <div class="call-hud-panel-head">
+              <h2 id="call-hud-activity-h" class="call-hud-panel-title">今晚防冷场互动台</h2>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <div class="filter-bar" id="call-hud-act-mode" style="margin:0;gap:5px;" role="group" aria-label="切换连麦互动类型">
+                  <button type="button" class="chip is-active" data-hudmode="game">小游戏</button>
+                  <button type="button" class="chip" data-hudmode="script">四幕剧本</button>
+                  <button type="button" class="chip" data-hudmode="qcard">对话卡</button>
+                </div>
+                <button type="button" id="call-hud-shuffle-btn" class="btn-outline btn-sm">🎲 换一局</button>
+              </div>
+            </div>
+            <div id="call-hud-activity-box" class="call-hud-activity-box"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <div class="dialog-footer call-hud-footer">
+      <div class="call-hud-footer-actions">
+        <button type="button" id="call-hud-breathe-btn" class="btn-outline btn-sm">4-2-6 降噪深呼吸</button>
+        <button type="button" id="call-hud-sos-btn" class="btn-outline btn-sm">安全词急救卡</button>
+        <button type="button" id="call-hud-discreet-btn" class="btn-ghost btn-sm">一键隐私伪装</button>
+      </div>
+      <button type="button" class="btn-primary btn-sm" data-close-dialog="call-hud-dialog">收起提词板</button>
     </div>
   </dialog>
 

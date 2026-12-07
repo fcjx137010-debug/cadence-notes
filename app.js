@@ -20,6 +20,7 @@
   const THEME_STORAGE_KEY = "color-scheme";
   const TEXT_SCALE_STORAGE_KEY = "cadence_text_scale";
   const SPEECH_RATE_STORAGE_KEY = "cadence_speech_rate_v1";
+  const SPEECH_VOICE_STORAGE_KEY = "cadence_speech_voice_v1";
   const PIN_STORAGE_KEY = "cadence_pin_hash_v1";
   const PIN_OPTIONS_KEY = "cadence_pin_opts_v1";
   const DISCREET_LOCKED_KEY = "cadence_discreet_locked_v1";
@@ -56,6 +57,14 @@
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
+  }
+
+  function debounce(fn, waitMs) {
+    let t = null;
+    return function (...args) {
+      clearTimeout(t);
+      t = setTimeout(() => fn.apply(this, args), waitMs || 110);
+    };
   }
 
   function el(tag, attrs, children) {
@@ -145,6 +154,41 @@
     } catch (e) {}
   }
 
+  function getStoredSpeechVoice() {
+    try {
+      return localStorage.getItem(SPEECH_VOICE_STORAGE_KEY) || "auto";
+    } catch (e) {
+      return "auto";
+    }
+  }
+
+  function saveSpeechVoice(voiceURI) {
+    try {
+      localStorage.setItem(SPEECH_VOICE_STORAGE_KEY, voiceURI || "auto");
+    } catch (e) {}
+  }
+
+  function getEnglishVoices() {
+    if (!("speechSynthesis" in window) || !window.speechSynthesis.getVoices) return [];
+    const voices = window.speechSynthesis.getVoices() || [];
+    return voices.filter((v) => /^en[-_]/i.test(v.lang || ""));
+  }
+
+  function populateSpeechVoiceSelect() {
+    const sel = document.getElementById("speech-voice-select");
+    if (!sel) return;
+    const saved = getStoredSpeechVoice();
+    const enVoices = getEnglishVoices();
+    sel.innerHTML = "";
+    sel.appendChild(el("option", { value: "auto", textContent: "智能优选清晰英语音色（默认）" }));
+    enVoices.forEach((v) => {
+      const label = `${v.name}（${v.lang}${v.localService ? " · 本机" : ""}）`;
+      sel.appendChild(el("option", { value: v.voiceURI || v.name, textContent: label }));
+    });
+    const hasSaved = saved === "auto" || enVoices.some((v) => (v.voiceURI || v.name) === saved);
+    sel.value = hasSaved ? saved : "auto";
+  }
+
   function cleanEnglishForSpeech(raw) {
     return String(raw || "")
       .replace(/[\u4e00-\u9fff（）【】「」『』]/g, " ")
@@ -154,11 +198,13 @@
   }
 
   function pickPreferredEnglishVoice() {
-    if (!("speechSynthesis" in window)) return null;
-    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-    if (!voices || !voices.length) return null;
-    const enVoices = voices.filter((v) => /^en[-_]/i.test(v.lang || ""));
+    const enVoices = getEnglishVoices();
     if (!enVoices.length) return null;
+    const saved = getStoredSpeechVoice();
+    if (saved && saved !== "auto") {
+      const chosen = enVoices.find((v) => (v.voiceURI || v.name) === saved);
+      if (chosen) return chosen;
+    }
     const preferPatterns = [
       /Natural|Neural/i,
       /Google US English/i,
@@ -257,6 +303,7 @@
   if ("speechSynthesis" in window && typeof window.speechSynthesis.onvoiceschanged !== "undefined") {
     try {
       window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => populateSpeechVoiceSelect();
     } catch (e) {}
   }
 
@@ -408,6 +455,7 @@
       sentCheckins: {},
       favoriteCheckins: {},
       customLines: [],
+      recentCopies: [],
       tutorialDismissed: false,
       journals: [],
       assessments: []
@@ -468,6 +516,7 @@
         sentCheckins: parsed.sentCheckins || {},
         favoriteCheckins: parsed.favoriteCheckins || {},
         customLines: Array.isArray(parsed.customLines) ? parsed.customLines : [],
+        recentCopies: Array.isArray(parsed.recentCopies) ? parsed.recentCopies.slice(0, 5) : [],
         tutorialDismissed: Boolean(parsed.tutorialDismissed),
         habits: Array.isArray(active.habits) ? active.habits : base.habits,
         boundaries: Array.isArray(active.boundaries) ? active.boundaries : base.boundaries,
@@ -772,6 +821,7 @@
     document.querySelectorAll('input[name="speech-rate"]').forEach((r) => {
       r.checked = r.value === speechRate;
     });
+    populateSpeechVoiceSelect();
   }
 
   function initThemeSystem() {
@@ -825,7 +875,26 @@
   // 现代化无障碍标签页（遵循 tabs 指南：selection follows focus + hidden="until-found" + beforematch）
   // --------------------------------------------------------------------------
 
+  function updateTablistFade(tablist) {
+    if (!tablist) return;
+    const maxScroll = tablist.scrollWidth - tablist.clientWidth;
+    if (maxScroll <= 4) {
+      tablist.classList.remove("has-fade-left", "has-fade-right", "has-fade-both");
+      return;
+    }
+    const left = tablist.scrollLeft > 4;
+    const right = tablist.scrollLeft < maxScroll - 4;
+    tablist.classList.toggle("has-fade-both", left && right);
+    tablist.classList.toggle("has-fade-left", left && !right);
+    tablist.classList.toggle("has-fade-right", !left && right);
+  }
+
+  function refreshAllTablistFades() {
+    document.querySelectorAll(".tabs-wrapper > .tablist").forEach((tl) => updateTablistFade(tl));
+  }
+
   function activateTab(tabBtn, shouldFocus) {
+    if (!tabBtn) return;
     const wrapper = tabBtn.closest(".tabs-wrapper");
     if (!wrapper) return;
     const tabs = Array.from(wrapper.querySelectorAll(':scope > .tablist > [role="tab"]'));
@@ -848,8 +917,13 @@
       if (toggleBtn) toggleBtn.hidden = tabBtn.id !== "gtab-lessons";
     }
 
+    // 按需懒渲染当前激活的页签（大幅减少首次渲染 DOM 体积）
+    ensureTabRendered(tabBtn.id);
+
+    const tablist = wrapper.querySelector(":scope > .tablist");
     requestAnimationFrame(() => {
       tabBtn.scrollIntoView({ block: "nearest", inline: "center" });
+      updateTablistFade(tablist);
     });
     if (shouldFocus) tabBtn.focus();
   }
@@ -862,6 +936,9 @@
       tabs.forEach((tab) => {
         tab.addEventListener("click", () => activateTab(tab, false));
       });
+
+      tablist.addEventListener("scroll", () => updateTablistFade(tablist), { passive: true });
+      updateTablistFade(tablist);
 
       tablist.addEventListener("keydown", (e) => {
         const idx = tabs.indexOf(document.activeElement);
@@ -877,6 +954,8 @@
         }
       });
     });
+
+    window.addEventListener("resize", debounce(refreshAllTablistFades, 120), { passive: true });
 
     // 浏览器页内查找命中隐藏 tabpanel 时自动切到对应标签
     document.addEventListener("beforematch", (e) => {
@@ -1501,8 +1580,10 @@
       btn.classList.toggle("is-active", btn.dataset.mobileView === viewName);
     });
     window.scrollTo({ top: 0, behavior: "instant" });
-    renderAll();
+    renderNavPills();
+    renderActiveView(true);
     if (typeof subAction === "function") subAction();
+    requestAnimationFrame(refreshAllTablistFades);
   }
 
   // --------------------------------------------------------------------------
@@ -2934,7 +3015,18 @@
     renderFriendsToLovers();
   }
 
+  function recordRecentCopy(rawText) {
+    const clean = String(rawText || "").trim();
+    if (!clean || clean.length < 4) return;
+    const clipped = clean.length > 260 ? `${clean.slice(0, 257)}…` : clean;
+    const prev = Array.isArray(state.recentCopies) ? state.recentCopies : [];
+    const next = [clipped, ...prev.filter((x) => x !== clipped)].slice(0, 5);
+    state.recentCopies = next;
+    saveState();
+  }
+
   function copyPlainText(text, successMsg) {
+    recordRecentCopy(text);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(
         () => showToast(successMsg || "已复制到剪贴板"),
@@ -5610,12 +5702,10 @@
     cbLastTimelineHourKey = "";
     updateLiveDualClocks();
     renderSchedulerOutput();
-    renderCrossBorderDatesAndCards();
-    renderVoicePracticeScript();
-    renderSpicyLines();
-    renderReplyRescues();
-    renderGamesAndScripts();
-    renderDailyCheckins();
+    const activeCbTab = document.querySelector('#view-crossborder .tablist > [role="tab"][aria-selected="true"]');
+    if (activeCbTab && activeCbTab.id && activeCbTab.id !== "cbtab-clock") {
+      ensureTabRendered(activeCbTab.id, true);
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -6300,6 +6390,42 @@
     if (sidePill) sidePill.textContent = String(c.total);
     const mobileCnt = document.getElementById("mobile-pocket-count");
     if (mobileCnt) mobileCnt.textContent = String(c.total);
+    const topBadge = document.getElementById("mobile-topbar-pocket-badge");
+    if (topBadge) {
+      topBadge.textContent = c.total > 99 ? "99+" : String(c.total);
+      topBadge.hidden = c.total === 0;
+    }
+  }
+
+  function renderPocketRecentStrip() {
+    const strip = document.getElementById("pocket-recent-strip");
+    const list = document.getElementById("pocket-recent-list");
+    if (!strip || !list) return;
+    const recents = Array.isArray(state.recentCopies) ? state.recentCopies : [];
+    if (!recents.length) {
+      strip.hidden = true;
+      list.innerHTML = "";
+      return;
+    }
+    strip.hidden = false;
+    list.innerHTML = "";
+    recents.forEach((txt) => {
+      const hasEn = /[A-Za-z]{3,}/.test(txt);
+      list.appendChild(
+        el("div", { className: "pocket-recent-item" }, [
+          el("p", { className: "pocket-recent-text", textContent: txt, title: txt }),
+          el("div", { style: "display:flex;gap:4px;flex-shrink:0;" }, [
+            hasEn ? createSpeakBtn(txt, "🔊") : null,
+            el("button", {
+              type: "button",
+              className: "btn-outline btn-sm",
+              textContent: "再复制",
+              onClick: () => copyPlainText(txt, "已重新复制到剪贴板")
+            })
+          ])
+        ])
+      );
+    });
   }
 
   function renderPocketDialog() {
@@ -6309,6 +6435,7 @@
 
     const c = getPocketCounts();
     updatePocketBadges();
+    renderPocketRecentStrip();
     if (sub) {
       sub.textContent = `共 ${c.total} 条：私房 ${c.customCnt} · 急救 ${c.rescueCnt} · 语录 ${c.spicyCnt} · 博弈 ${c.dynCnt} · 游戏剧本 ${c.gamesCnt} · 日签 ${c.checkinsCnt}`;
     }
@@ -6456,118 +6583,118 @@
             ])
           );
         });
+    }
 
-      // 3b. 已收藏的线上升温游戏与互动剧本
-      if (GAMES_DATA) {
-        [...GAMES_DATA.games, ...GAMES_DATA.scripts]
-          .filter((x) => state.favoriteGames && state.favoriteGames[x.id])
-          .forEach((item) => {
-            const isScript = Boolean(item.acts);
-            const hay = `${item.title} ${item.inviteZh || ""} ${item.inviteEn || ""} ${item.setup || ""} 游戏 剧本`.toLowerCase();
-            if (q && !hay.includes(q)) return;
-            const enCopy = isScript ? item.acts[0].en : item.inviteEn;
-            const zhCopy = isScript ? item.acts[0].zh : item.inviteZh;
-            cards.push(
-              el("article", { className: "pocket-card is-spicy" }, [
-                el("div", { className: "dynamics-card-head" }, [
-                  el("div", { className: "dynamics-meta-left" }, [
-                    el("span", { className: "tag-gold", textContent: isScript ? "收藏剧本" : "收藏游戏" }),
-                    el("span", { className: "tag-neutral", textContent: isScript ? item.vibe : getGameCatName(item.cat) })
-                  ]),
-                  el("button", {
-                    type: "button",
-                    className: "btn-ghost btn-sm",
-                    textContent: "取消收藏",
-                    onClick: () => {
-                      state.favoriteGames[item.id] = false;
-                      saveState();
+    // 3b. 已收藏的线上升温游戏与互动剧本（独立「游戏剧本」筛选分类）
+    if ((pocketFilter === "all" || pocketFilter === "games") && GAMES_DATA) {
+      [...GAMES_DATA.games, ...GAMES_DATA.scripts]
+        .filter((x) => state.favoriteGames && state.favoriteGames[x.id])
+        .forEach((item) => {
+          const isScript = Boolean(item.acts);
+          const hay = `${item.title} ${item.inviteZh || ""} ${item.inviteEn || ""} ${item.setup || ""} 游戏 剧本`.toLowerCase();
+          if (q && !hay.includes(q)) return;
+          const enCopy = isScript ? item.acts[0].en : item.inviteEn;
+          const zhCopy = isScript ? item.acts[0].zh : item.inviteZh;
+          cards.push(
+            el("article", { className: "pocket-card is-spicy" }, [
+              el("div", { className: "dynamics-card-head" }, [
+                el("div", { className: "dynamics-meta-left" }, [
+                  el("span", { className: "tag-gold", textContent: isScript ? "收藏剧本" : "收藏游戏" }),
+                  el("span", { className: "tag-neutral", textContent: isScript ? item.vibe : getGameCatName(item.cat) })
+                ]),
+                el("button", {
+                  type: "button",
+                  className: "btn-ghost btn-sm",
+                  textContent: "取消收藏",
+                  onClick: () => {
+                    state.favoriteGames[item.id] = false;
+                    saveState();
+                    renderGamesAndScripts();
+                    renderPocketDialog();
+                    showToast("已取消收藏");
+                  }
+                })
+              ]),
+              el("p", { className: "pocket-card-zh", style: "font-weight:600;", textContent: item.title }),
+              el("p", { className: "pocket-card-note", textContent: zhCopy }),
+              el("div", { className: "rescue-copy-row" }, [
+                createSpeakBtn(enCopy, "🔊"),
+                el("button", { type: "button", className: "btn-outline btn-sm", textContent: isScript ? "Copy 开场 EN" : "Copy 邀约 EN", onClick: () => copyPlainText(enCopy, "已复制英文开场话术") }),
+                el("button", {
+                  type: "button",
+                  className: "btn-ghost btn-sm",
+                  textContent: "打开原卡",
+                  onClick: () => {
+                    document.getElementById("pocket-dialog")?.close("jump");
+                    gamesMode = isScript ? "scripts" : "games";
+                    gamesSpotlightId = item.id;
+                    switchView("crossborder", () => {
+                      activateTab(document.getElementById("cbtab-games"), false);
                       renderGamesAndScripts();
-                      renderPocketDialog();
-                      showToast("已取消收藏");
-                    }
-                  })
-                ]),
-                el("p", { className: "pocket-card-zh", style: "font-weight:600;", textContent: item.title }),
-                el("p", { className: "pocket-card-note", textContent: zhCopy }),
-                el("div", { className: "rescue-copy-row" }, [
-                  createSpeakBtn(enCopy, "🔊"),
-                  el("button", { type: "button", className: "btn-outline btn-sm", textContent: isScript ? "Copy 开场 EN" : "Copy 邀约 EN", onClick: () => copyPlainText(enCopy, "已复制英文开场话术") }),
-                  el("button", {
-                    type: "button",
-                    className: "btn-ghost btn-sm",
-                    textContent: "打开原卡",
-                    onClick: () => {
-                      document.getElementById("pocket-dialog")?.close("jump");
-                      gamesMode = isScript ? "scripts" : "games";
-                      gamesSpotlightId = item.id;
-                      switchView("crossborder", () => {
-                        activateTab(document.getElementById("cbtab-games"), false);
-                        renderGamesAndScripts();
-                        document.getElementById(`game-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-                      });
-                    }
-                  })
-                ])
+                      document.getElementById(`game-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    });
+                  }
+                })
               ])
-            );
-          });
-      }
+            ])
+          );
+        });
+    }
 
-      // 3c. 已收藏的跨时区早安/晚安/想你双语日签
-      if (CHECKINS_DATA) {
-        CHECKINS_DATA.items
-          .filter((x) => state.favoriteCheckins && state.favoriteCheckins[x.id])
-          .forEach((item) => {
-            const slotMeta = getCheckinSlotMeta(item.slot);
-            const hay = `${item.title} ${item.zh} ${item.en} ${slotMeta.name} 早安 晚安 想你 日签`.toLowerCase();
-            if (q && !hay.includes(q)) return;
-            cards.push(
-              el("article", { className: "pocket-card is-spicy" }, [
-                el("div", { className: "dynamics-card-head" }, [
-                  el("div", { className: "dynamics-meta-left" }, [
-                    el("span", { className: "tag-gold", textContent: "收藏日签" }),
-                    el("span", { className: "tag-neutral", textContent: slotMeta.short })
-                  ]),
-                  el("button", {
-                    type: "button",
-                    className: "btn-ghost btn-sm",
-                    textContent: "取消收藏",
-                    onClick: () => {
-                      state.favoriteCheckins[item.id] = false;
-                      saveState();
-                      renderDailyCheckins();
-                      renderPocketDialog();
-                      showToast("已取消收藏");
-                    }
-                  })
+    // 3c. 已收藏的跨时区早安/晚安/想你双语日签（独立「跨时区日签」筛选分类）
+    if ((pocketFilter === "all" || pocketFilter === "checkins") && CHECKINS_DATA) {
+      CHECKINS_DATA.items
+        .filter((x) => state.favoriteCheckins && state.favoriteCheckins[x.id])
+        .forEach((item) => {
+          const slotMeta = getCheckinSlotMeta(item.slot);
+          const hay = `${item.title} ${item.zh} ${item.en} ${slotMeta.name} 早安 晚安 想你 日签`.toLowerCase();
+          if (q && !hay.includes(q)) return;
+          cards.push(
+            el("article", { className: "pocket-card is-spicy" }, [
+              el("div", { className: "dynamics-card-head" }, [
+                el("div", { className: "dynamics-meta-left" }, [
+                  el("span", { className: "tag-gold", textContent: "收藏日签" }),
+                  el("span", { className: "tag-neutral", textContent: slotMeta.short })
                 ]),
-                el("p", { className: "pocket-card-zh", style: "font-weight:600;", textContent: item.title }),
-                el("p", { className: "pocket-card-note", textContent: item.zh }),
-                el("p", { className: "pocket-card-en", textContent: item.en }),
-                el("div", { className: "rescue-copy-row" }, [
-                  createSpeakBtn(item.en, "🔊"),
-                  el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.en, "已复制英文日签") }),
-                  el("button", {
-                    type: "button",
-                    className: "btn-ghost btn-sm",
-                    textContent: "打开原卡",
-                    onClick: () => {
-                      document.getElementById("pocket-dialog")?.close("jump");
-                      checkinsSlotFilter = "all";
-                      checkinsToneFilter = "all";
-                      checkinsSpotlightId = item.id;
-                      switchView("crossborder", () => {
-                        activateTab(document.getElementById("cbtab-checkins"), false);
-                        renderDailyCheckins();
-                        document.getElementById(`checkin-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-                      });
-                    }
-                  })
-                ])
+                el("button", {
+                  type: "button",
+                  className: "btn-ghost btn-sm",
+                  textContent: "取消收藏",
+                  onClick: () => {
+                    state.favoriteCheckins[item.id] = false;
+                    saveState();
+                    renderDailyCheckins();
+                    renderPocketDialog();
+                    showToast("已取消收藏");
+                  }
+                })
+              ]),
+              el("p", { className: "pocket-card-zh", style: "font-weight:600;", textContent: item.title }),
+              el("p", { className: "pocket-card-note", textContent: item.zh }),
+              el("p", { className: "pocket-card-en", textContent: item.en }),
+              el("div", { className: "rescue-copy-row" }, [
+                createSpeakBtn(item.en, "🔊"),
+                el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.en, "已复制英文日签") }),
+                el("button", {
+                  type: "button",
+                  className: "btn-ghost btn-sm",
+                  textContent: "打开原卡",
+                  onClick: () => {
+                    document.getElementById("pocket-dialog")?.close("jump");
+                    checkinsSlotFilter = "all";
+                    checkinsToneFilter = "all";
+                    checkinsSpotlightId = item.id;
+                    switchView("crossborder", () => {
+                      activateTab(document.getElementById("cbtab-checkins"), false);
+                      renderDailyCheckins();
+                      document.getElementById(`checkin-card-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    });
+                  }
+                })
               ])
-            );
-          });
-      }
+            ])
+          );
+        });
     }
 
     // 4. 已收藏的两性博弈法则
@@ -7026,6 +7153,261 @@
       tutorialStep = stepIdx;
     }
     renderTutorialDialog();
+    if (!dlg.open) dlg.showModal();
+  }
+
+  // --------------------------------------------------------------------------
+  // 🎙 连麦随身提词板（一屏驾驶舱：计时器 + 她的安心开关 + 互动台 + 收藏/兜底话术）
+  // --------------------------------------------------------------------------
+
+  let callHudMode = "game";
+  let callHudActivityId = "";
+  let callHudRunning = false;
+  let callHudSeconds = 0;
+  let callHudTimerHandle = null;
+
+  function formatCallDuration(totalSec) {
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function syncCallHudClockUI() {
+    const clockEl = document.getElementById("call-hud-timer");
+    if (clockEl) clockEl.textContent = formatCallDuration(callHudSeconds);
+    const toggleBtn = document.getElementById("call-hud-timer-toggle");
+    if (toggleBtn) {
+      toggleBtn.textContent = callHudRunning ? "暂停计时" : (callHudSeconds > 0 ? "继续计时" : "开始计时");
+    }
+    const tzEl = document.getElementById("call-hud-tz-pill");
+    const livePill = document.getElementById("cb-live-status-pill");
+    if (tzEl && livePill && livePill.textContent) {
+      tzEl.textContent = livePill.textContent;
+    }
+  }
+
+  function toggleCallHudTimer() {
+    if (callHudRunning) {
+      clearInterval(callHudTimerHandle);
+      callHudTimerHandle = null;
+      callHudRunning = false;
+    } else {
+      callHudRunning = true;
+      callHudTimerHandle = setInterval(() => {
+        callHudSeconds += 1;
+        syncCallHudClockUI();
+      }, 1000);
+    }
+    syncCallHudClockUI();
+  }
+
+  function resetCallHudTimer() {
+    if (callHudTimerHandle) {
+      clearInterval(callHudTimerHandle);
+      callHudTimerHandle = null;
+    }
+    callHudRunning = false;
+    callHudSeconds = 0;
+    syncCallHudClockUI();
+  }
+
+  function pickCallHudActivity(avoidId) {
+    if (callHudMode === "script" && GAMES_DATA && GAMES_DATA.scripts.length) {
+      const pool = GAMES_DATA.scripts.filter((x) => x.id !== avoidId);
+      const list = pool.length ? pool : GAMES_DATA.scripts;
+      return list[Math.floor(Math.random() * list.length)];
+    }
+    if (callHudMode === "qcard" && CB_DATA && CB_DATA.questionCards && CB_DATA.questionCards.length) {
+      const pool = CB_DATA.questionCards.filter((x) => x.id !== avoidId);
+      const list = pool.length ? pool : CB_DATA.questionCards;
+      return list[Math.floor(Math.random() * list.length)];
+    }
+    if (GAMES_DATA && GAMES_DATA.games.length) {
+      const unplayed = GAMES_DATA.games.filter((x) => !state.playedGames[x.id] && x.id !== avoidId);
+      const pool = unplayed.length ? unplayed : GAMES_DATA.games.filter((x) => x.id !== avoidId);
+      const list = pool.length ? pool : GAMES_DATA.games;
+      return list[Math.floor(Math.random() * list.length)];
+    }
+    return null;
+  }
+
+  function renderCallHudDialog() {
+    syncCallHudClockUI();
+
+    const swWrap = document.getElementById("call-hud-safewords");
+    if (swWrap) renderSafewordPills(swWrap);
+
+    const partnerBox = document.getElementById("call-hud-partner-box");
+    if (partnerBox) {
+      partnerBox.innerHTML = "";
+      const pm = state.partnerMemo || {};
+      const rows = [
+        pm.nickname ? { k: "专属称呼", v: pm.nickname, warn: false } : null,
+        pm.calm ? { k: "瞬间安心开关", v: pm.calm, warn: false } : null,
+        pm.aftercare ? { k: "Aftercare 偏好", v: pm.aftercare, warn: false } : null,
+        pm.triggers ? { k: "绝对避雷点", v: pm.triggers, warn: true } : null
+      ].filter(Boolean);
+
+      if (!rows.length) {
+        partnerBox.appendChild(
+          el("div", { className: "call-hud-memo-row" }, [
+            el("strong", { textContent: "尚未填写伴侣安心画像：" }),
+            document.createTextNode("点击右上角「编辑画像 →」记下她的爱称、安心开关与绝对雷区，以后每次连麦一屏就能看见。")
+          ])
+        );
+      } else {
+        rows.forEach((r) => {
+          partnerBox.appendChild(
+            el("div", { className: `call-hud-memo-row${r.warn ? " is-warn" : ""}` }, [
+              el("strong", { textContent: `${r.k}：` }),
+              document.createTextNode(r.v)
+            ])
+          );
+        });
+      }
+    }
+
+    const actBox = document.getElementById("call-hud-activity-box");
+    document.querySelectorAll("#call-hud-act-mode .chip").forEach((c) => {
+      c.classList.toggle("is-active", c.dataset.hudmode === callHudMode);
+    });
+    if (actBox) {
+      actBox.innerHTML = "";
+      let actItem = null;
+      if (callHudMode === "script" && GAMES_DATA) {
+        actItem = GAMES_DATA.scripts.find((x) => x.id === callHudActivityId) || pickCallHudActivity("");
+      } else if (callHudMode === "qcard" && CB_DATA && CB_DATA.questionCards) {
+        actItem = CB_DATA.questionCards.find((x) => x.id === callHudActivityId) || pickCallHudActivity("");
+      } else if (GAMES_DATA) {
+        actItem = GAMES_DATA.games.find((x) => x.id === callHudActivityId) || pickCallHudActivity("");
+      }
+
+      if (actItem) {
+        callHudActivityId = actItem.id;
+        if (callHudMode === "script") {
+          actBox.appendChild(
+            el("div", { className: "call-hud-line-card" }, [
+              el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;" }, [
+                el("strong", { textContent: `《${actItem.title}》` }),
+                el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "复制整本", onClick: () => copyPlainText(buildFullScriptCopyText(actItem), `已复制完整剧本《${actItem.title}》`) })
+              ]),
+              el("p", { className: "card-sub", style: "margin:0;", textContent: `${actItem.vibe} · ${actItem.setup}` })
+            ])
+          );
+          actItem.acts.forEach((a, i) => {
+            actBox.appendChild(
+              el("div", { className: "call-hud-line-card" }, [
+                el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;" }, [
+                  el("span", { className: i === 2 ? "tag-burgundy" : i === 3 ? "tag-sage" : "tag-gold", textContent: a.stage }),
+                  el("div", { style: "display:flex;gap:4px;" }, [
+                    createSpeakBtn(a.en, "🔊"),
+                    el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(a.en, `已复制 ${a.stage} 英文台词`) })
+                  ])
+                ]),
+                el("p", { className: "rescue-reply-zh", textContent: a.zh }),
+                el("p", { className: "rescue-reply-en", textContent: a.en })
+              ])
+            );
+          });
+        } else if (callHudMode === "qcard") {
+          actBox.appendChild(
+            el("div", { className: "call-hud-line-card" }, [
+              el("span", { className: getQCardLevelClass(actItem.level), style: "align-self:flex-start;", textContent: `深度对话卡 · ${actItem.level}` }),
+              el("p", { className: "rescue-reply-zh", textContent: actItem.zh }),
+              el("p", { className: "rescue-reply-en", textContent: actItem.en }),
+              el("div", { className: "rescue-copy-row" }, [
+                createSpeakBtn(actItem.en, "🔊 听发音", "btn-outline btn-sm"),
+                el("button", { type: "button", className: "btn-primary btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(actItem.en, "已复制英文深度问题") }),
+                el("button", { type: "button", className: "btn-ghost btn-sm", textContent: "双语", onClick: () => copyPlainText(`${actItem.en}\n${actItem.zh}`, "已复制中英双语问题") })
+              ])
+            ])
+          );
+        } else {
+          actBox.appendChild(
+            el("div", { className: "call-hud-line-card" }, [
+              el("div", { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;" }, [
+                el("span", { className: "tag-gold", textContent: getGameCatName(actItem.cat) }),
+                el("span", { className: "tag-neutral", textContent: `${actItem.mode} · ${actItem.duration}` })
+              ]),
+              el("strong", { textContent: actItem.title }),
+              el("p", { className: "card-sub", style: "margin:0;", textContent: actItem.rules }),
+              el("p", { className: "rescue-reply-zh", textContent: `开局邀约：${actItem.inviteZh}` }),
+              el("p", { className: "rescue-reply-en", textContent: actItem.inviteEn }),
+              el("div", { className: "rescue-copy-row" }, [
+                createSpeakBtn(actItem.inviteEn, "🔊 听邀约", "btn-outline btn-sm"),
+                el("button", { type: "button", className: "btn-primary btn-sm", textContent: "Copy 邀约 EN", onClick: () => copyPlainText(actItem.inviteEn, "已复制英文开局邀约") })
+              ])
+            ])
+          );
+          actBox.appendChild(
+            el("div", { className: "call-hud-line-card" }, [
+              el("span", { className: "tag-burgundy", style: "align-self:flex-start;", textContent: "彩蛋奖惩" }),
+              el("p", { className: "rescue-reply-zh", textContent: actItem.rewardZh }),
+              el("p", { className: "rescue-reply-en", textContent: actItem.rewardEn }),
+              el("div", { className: "rescue-copy-row" }, [
+                createSpeakBtn(actItem.rewardEn, "🔊 听彩蛋", "btn-outline btn-sm"),
+                el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy 彩蛋 EN", onClick: () => copyPlainText(actItem.rewardEn, "已复制英文奖惩彩蛋") })
+              ])
+            ])
+          );
+        }
+      }
+    }
+
+    const linesBox = document.getElementById("call-hud-lines-box");
+    if (linesBox) {
+      linesBox.innerHTML = "";
+      const quickPool = [];
+      (state.customLines || []).slice(0, 3).forEach((c) => {
+        if (c.en || c.zh) quickPool.push({ tag: `私房 · ${c.tag || "常用"}`, zh: c.zh || "", en: c.en || "" });
+      });
+      if (SPICY_DATA) {
+        SPICY_DATA.lines.filter((x) => state.favoriteSpicyLines && state.favoriteSpicyLines[x.id]).slice(0, 3).forEach((x) => {
+          quickPool.push({ tag: "收藏语录", zh: x.zh, en: x.en });
+        });
+      }
+      if (RESCUE_DATA) {
+        RESCUE_DATA.items.filter((x) => state.favoriteRescues && state.favoriteRescues[x.id]).slice(0, 2).forEach((x) => {
+          quickPool.push({ tag: "收藏急救", zh: x.replyCalmZh, en: x.replyCalmEn });
+        });
+      }
+      if (CHECKINS_DATA) {
+        CHECKINS_DATA.items.filter((x) => state.favoriteCheckins && state.favoriteCheckins[x.id]).slice(0, 2).forEach((x) => {
+          quickPool.push({ tag: "收藏日签", zh: x.zh, en: x.en });
+        });
+      }
+      if (!quickPool.length) {
+        quickPool.push(
+          { tag: "连麦定锚", zh: "别急，深吸一口气慢慢说，我今晚全部耐心都留给你。", en: "No rush—take a slow breath and tell me at your own pace. You have my full attention tonight." },
+          { tag: "声控升温", zh: "你刚才说话停顿那一下，声音软得有点犯规。", en: "That little pause in your voice just now? Way too soft—almost unfair." },
+          { tag: "轻主导接管", zh: "听我的，今晚先别想烦心事，把接下来的二十分钟交给我。", en: "Listen to me—drop the stress for tonight and let me take the lead for the next twenty minutes." },
+          { tag: "挂断前安抚", zh: "挂断后乖乖喝口温水盖好被子，明天一早我还在这里。", en: "After we hang up, drink some warm water and get cozy—I'll be right back here in the morning." }
+        );
+      }
+
+      quickPool.slice(0, 5).forEach((item) => {
+        linesBox.appendChild(
+          el("div", { className: "call-hud-line-card" }, [
+            el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;" }, [
+              el("span", { className: "tag-neutral", textContent: item.tag }),
+              el("div", { style: "display:flex;gap:4px;" }, [
+                item.en ? createSpeakBtn(item.en, "🔊") : null,
+                item.en ? el("button", { type: "button", className: "btn-outline btn-sm", textContent: "Copy EN", onClick: () => copyPlainText(item.en, "已复制连麦英文话术") }) : null,
+                item.zh && !item.en ? el("button", { type: "button", className: "btn-outline btn-sm", textContent: "复制", onClick: () => copyPlainText(item.zh, "已复制话术") }) : null
+              ])
+            ]),
+            item.zh ? el("p", { className: "rescue-reply-zh", textContent: item.zh }) : null,
+            item.en ? el("p", { className: "rescue-reply-en", textContent: item.en }) : null
+          ])
+        );
+      });
+    }
+  }
+
+  function openCallHudDialog() {
+    const dlg = document.getElementById("call-hud-dialog");
+    if (!dlg) return;
+    renderCallHudDialog();
     if (!dlg.open) dlg.showModal();
   }
 
@@ -7744,6 +8126,10 @@
     // 手机端顶部栏、底部导航栏与「更多功能」抽屉事件
     document.getElementById("open-pocket-btn")?.addEventListener("click", () => openPocketDialog("all"));
     document.getElementById("mobile-pocket-btn")?.addEventListener("click", () => openPocketDialog("all"));
+    document.getElementById("mobile-open-call-hud-btn")?.addEventListener("click", () => {
+      if (mobileMoreDialog && mobileMoreDialog.open) mobileMoreDialog.close("hud");
+      openCallHudDialog();
+    });
     document.getElementById("mobile-open-pocket-btn")?.addEventListener("click", () => {
       if (mobileMoreDialog && mobileMoreDialog.open) mobileMoreDialog.close("pocket");
       openPocketDialog("all");
@@ -7824,9 +8210,9 @@
       if (getStoredPinHash()) showLockScreen("startup");
     });
 
-    // 全局搜索与板块筛选
+    // 全局搜索与板块筛选（110ms 防抖避免高速打字重绘卡顿）
     document.getElementById("open-search-btn").addEventListener("click", openSearchDialog);
-    document.getElementById("global-search-input").addEventListener("input", (e) => runGlobalSearch(e.target.value));
+    document.getElementById("global-search-input").addEventListener("input", debounce((e) => runGlobalSearch(e.target.value), 110));
     document.querySelectorAll("#global-search-scope .chip").forEach((chip) => {
       chip.addEventListener("click", () => {
         globalSearchScope = chip.dataset.scope;
@@ -7843,9 +8229,15 @@
         renderPocketDialog();
       });
     });
-    document.getElementById("pocket-search-input")?.addEventListener("input", (e) => {
+    document.getElementById("pocket-search-input")?.addEventListener("input", debounce((e) => {
       pocketSearchQuery = e.target.value;
       renderPocketDialog();
+    }, 110));
+    document.getElementById("pocket-clear-recent-btn")?.addEventListener("click", () => {
+      state.recentCopies = [];
+      saveState();
+      renderPocketRecentStrip();
+      showToast("已清空最近复制历史");
     });
     document.getElementById("pocket-custom-form")?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -7960,11 +8352,11 @@
       });
     });
 
-    document.getElementById("glossary-search-input")?.addEventListener("input", (e) => {
+    document.getElementById("glossary-search-input")?.addEventListener("input", debounce((e) => {
       glossarySearchQuery = e.target.value;
       if (glossaryMode === "flash") rebuildFlashDeck(false);
       renderGlossary();
-    });
+    }, 110));
 
     // 150 条男女两性博弈知识库：分类筛选、状态筛选、搜索与随机抽一则精读
     document.querySelectorAll("#dynamics-cat-filter .chip").forEach((chip) => {
@@ -7983,10 +8375,10 @@
       });
     });
 
-    document.getElementById("dynamics-search-input")?.addEventListener("input", (e) => {
+    document.getElementById("dynamics-search-input")?.addEventListener("input", debounce((e) => {
       dynamicsSearchQuery = e.target.value;
       renderDynamics();
-    });
+    }, 110));
 
     document.getElementById("dynamics-draw-btn")?.addEventListener("click", () => {
       if (!DYNAMICS_DATA || !DYNAMICS_DATA.items.length) return;
@@ -8172,10 +8564,10 @@
       });
     });
 
-    document.getElementById("journal-search-input").addEventListener("input", (e) => {
+    document.getElementById("journal-search-input").addEventListener("input", debounce((e) => {
       journalSearchQuery = e.target.value;
       renderJournals();
-    });
+    }, 110));
 
     document.getElementById("open-journal-modal-btn").addEventListener("click", () => openJournalDialog(null));
     document.getElementById("quick-new-journal-btn").addEventListener("click", () => openJournalDialog(null));
@@ -8363,10 +8755,10 @@
         renderCrossBorderDatesAndCards();
       });
     });
-    document.getElementById("cb-qcard-search-input")?.addEventListener("input", (e) => {
+    document.getElementById("cb-qcard-search-input")?.addEventListener("input", debounce((e) => {
       cbQListSearch = e.target.value;
       renderCrossBorderDatesAndCards();
-    });
+    }, 110));
 
     // 线上约会语言、氛围筛选与随机策展（优先未体验）
     document.getElementById("cb-lang-zh")?.addEventListener("click", () => {
@@ -8441,10 +8833,10 @@
         renderSpicyLines();
       });
     });
-    document.getElementById("spicy-search-input")?.addEventListener("input", (e) => {
+    document.getElementById("spicy-search-input")?.addEventListener("input", debounce((e) => {
       spicySearchQuery = e.target.value;
       renderSpicyLines();
-    });
+    }, 110));
     document.getElementById("spicy-draw-btn")?.addEventListener("click", () => {
       if (!SPICY_DATA) return;
       const filtered = getFilteredSpicyLines();
@@ -8473,10 +8865,10 @@
         renderReplyRescues();
       });
     });
-    document.getElementById("rescue-search-input")?.addEventListener("input", (e) => {
+    document.getElementById("rescue-search-input")?.addEventListener("input", debounce((e) => {
       rescueSearchQuery = e.target.value;
       renderReplyRescues();
-    });
+    }, 110));
     document.getElementById("rescue-lang-both")?.addEventListener("click", () => {
       rescueDisplayLang = "both";
       renderReplyRescues();
@@ -8528,10 +8920,10 @@
         renderGamesAndScripts();
       });
     });
-    document.getElementById("games-search-input")?.addEventListener("input", (e) => {
+    document.getElementById("games-search-input")?.addEventListener("input", debounce((e) => {
       gamesSearchQuery = e.target.value;
       renderGamesAndScripts();
-    });
+    }, 110));
     document.getElementById("games-draw-btn")?.addEventListener("click", () => {
       if (!GAMES_DATA) return;
       const filtered = getFilteredGamesOrScripts();
@@ -8701,6 +9093,70 @@
     document.getElementById("speech-test-btn")?.addEventListener("click", (e) => {
       speakEnglishText("Good evening, sweetheart. Take a slow breath—I'm right here with you.", e.currentTarget);
     });
+    document.getElementById("speech-voice-select")?.addEventListener("change", (e) => {
+      saveSpeechVoice(e.target.value);
+      showToast("已切换英语朗读音色，点「试听一句」可立即体验");
+    });
+
+    // 🎙 连麦随身提词板事件绑定
+    document.getElementById("ov-open-call-hud-btn")?.addEventListener("click", openCallHudDialog);
+    document.getElementById("cb-open-call-hud-btn")?.addEventListener("click", openCallHudDialog);
+    document.getElementById("call-hud-timer-toggle")?.addEventListener("click", toggleCallHudTimer);
+    document.getElementById("call-hud-timer-reset")?.addEventListener("click", resetCallHudTimer);
+    document.getElementById("call-hud-to-journal-btn")?.addEventListener("click", () => {
+      const dur = formatCallDuration(callHudSeconds);
+      if (callHudRunning) toggleCallHudTimer();
+      document.getElementById("call-hud-dialog")?.close("journal");
+      openJournalDialog(null);
+      const titleInput = document.getElementById("j-title");
+      if (titleInput && !titleInput.value) {
+        titleInput.value = callHudSeconds > 0 ? `跨国语音连麦复盘（时长 ${dur}）` : "跨国语音连麦复盘";
+      }
+      showToast("已为你带入连麦复盘主题");
+    });
+    document.getElementById("call-hud-edit-partner-btn")?.addEventListener("click", () => {
+      document.getElementById("call-hud-dialog")?.close("partner");
+      switchView("boundaries", () => activateTab(document.getElementById("btab-partner"), false));
+    });
+    document.getElementById("call-hud-open-pocket-btn")?.addEventListener("click", () => {
+      document.getElementById("call-hud-dialog")?.close("pocket");
+      openPocketDialog("all");
+    });
+    document.querySelectorAll("#call-hud-act-mode .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        callHudMode = chip.dataset.hudmode;
+        callHudActivityId = "";
+        renderCallHudDialog();
+      });
+    });
+    document.getElementById("call-hud-shuffle-btn")?.addEventListener("click", () => {
+      const next = pickCallHudActivity(callHudActivityId);
+      if (next) {
+        callHudActivityId = next.id;
+        renderCallHudDialog();
+        showToast("已为你切换一组连麦互动内容");
+      }
+    });
+    document.getElementById("call-hud-breathe-btn")?.addEventListener("click", () => {
+      document.getElementById("call-hud-dialog")?.close("breathe");
+      switchView("crossborder", () => {
+        activateTab(document.getElementById("cbtab-voice"), false);
+        startBreather();
+      });
+    });
+    document.getElementById("call-hud-sos-btn")?.addEventListener("click", () => {
+      document.getElementById("call-hud-dialog")?.close("sos");
+      document.getElementById("open-sos-btn")?.click();
+    });
+    document.getElementById("call-hud-discreet-btn")?.addEventListener("click", () => {
+      document.getElementById("call-hud-dialog")?.close("discreet");
+      toggleDiscreetMode(true);
+    });
+    const callHudDlg = document.getElementById("call-hud-dialog");
+    callHudDlg?.addEventListener("close", () => {
+      stopSpeaking();
+      callHudDlg.returnValue = "";
+    });
 
     // 首页「此刻跨时区双语日签」速发条事件绑定
     document.getElementById("ov-checkin-speak-btn")?.addEventListener("click", (e) => {
@@ -8748,10 +9204,10 @@
         renderDailyCheckins();
       });
     });
-    document.getElementById("checkins-search-input")?.addEventListener("input", (e) => {
+    document.getElementById("checkins-search-input")?.addEventListener("input", debounce((e) => {
       checkinsSearchQuery = e.target.value;
       renderDailyCheckins();
-    });
+    }, 110));
     document.getElementById("checkins-match-now-btn")?.addEventListener("click", () => {
       const liveSlot = detectCurrentCheckinSlot();
       checkinsSlotFilter = liveSlot;
@@ -8777,24 +9233,73 @@
     });
   }
 
+  // --------------------------------------------------------------------------
+  // 按需懒渲染引擎（仅渲染当前可见视图与激活页签，大幅提升冷启动与切页速度）
+  // --------------------------------------------------------------------------
+
+  const ALL_VIEW_NAMES = ["overview", "guide", "habits", "boundaries", "journal", "toolkit", "exam", "crossborder"];
+  const ALL_LAZY_TABS = [
+    "gtab-lessons", "gtab-glossary", "gtab-dynamics",
+    "cbtab-dates", "cbtab-voice", "cbtab-spicy", "cbtab-rescue", "cbtab-games", "cbtab-checkins"
+  ];
+  const dirtyViews = new Set(ALL_VIEW_NAMES);
+  const dirtyTabs = new Set(ALL_LAZY_TABS);
+
+  function markAllViewsDirty() {
+    ALL_VIEW_NAMES.forEach((v) => dirtyViews.add(v));
+    ALL_LAZY_TABS.forEach((t) => dirtyTabs.add(t));
+  }
+
+  function ensureTabRendered(tabId, force) {
+    if (!tabId) return;
+    if (!force && !dirtyTabs.has(tabId)) return;
+    dirtyTabs.delete(tabId);
+    if (tabId === "gtab-lessons") renderGuide();
+    else if (tabId === "gtab-glossary") renderGlossary();
+    else if (tabId === "gtab-dynamics") renderDynamics();
+    else if (tabId === "cbtab-dates") renderCrossBorderDatesAndCards();
+    else if (tabId === "cbtab-voice") renderVoicePracticeScript();
+    else if (tabId === "cbtab-spicy") renderSpicyLines();
+    else if (tabId === "cbtab-rescue") renderReplyRescues();
+    else if (tabId === "cbtab-games") renderGamesAndScripts();
+    else if (tabId === "cbtab-checkins") renderDailyCheckins();
+  }
+
+  function renderActiveView(force) {
+    if (!force && !dirtyViews.has(activeView)) return;
+    dirtyViews.delete(activeView);
+    if (activeView === "overview") {
+      renderOverview();
+    } else if (activeView === "guide") {
+      const activeGuideTab = document.querySelector('#view-guide .tablist > [role="tab"][aria-selected="true"]');
+      ensureTabRendered(activeGuideTab ? activeGuideTab.id : "gtab-lessons", true);
+    } else if (activeView === "habits") {
+      renderHabits();
+    } else if (activeView === "boundaries") {
+      renderBoundaries();
+    } else if (activeView === "journal") {
+      renderJournals();
+    } else if (activeView === "toolkit") {
+      renderSimulator();
+      buildAssessmentFormOnce();
+      updateQuizProgressText();
+      renderAssessmentResultAndHistory();
+      renderPlaybooksOnce();
+    } else if (activeView === "exam") {
+      renderExamView();
+    } else if (activeView === "crossborder") {
+      renderCrossBorderStudio();
+    }
+  }
+
   function renderAll() {
+    markAllViewsDirty();
     renderNavPills();
     updatePocketBadges();
     syncWelcomeBanner();
-    renderOverview();
-    renderGuide();
-    renderGlossary();
-    renderDynamics();
-    renderHabits();
-    renderBoundaries();
-    renderJournals();
-    renderSimulator();
-    buildAssessmentFormOnce();
-    updateQuizProgressText();
-    renderAssessmentResultAndHistory();
-    renderPlaybooksOnce();
-    renderExamView();
-    renderCrossBorderStudio();
+    updateLiveDualClocks();
+    renderActiveView(true);
+    requestAnimationFrame(refreshAllTablistFades);
   }
 
   // --------------------------------------------------------------------------

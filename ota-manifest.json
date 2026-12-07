@@ -1,21 +1,21 @@
 {
-  "version": "2026.12.07.2300",
-  "builtAt": "2026-12-07T15:00:26.382Z",
+  "version": "2026.12.07.2312",
+  "builtAt": "2026-12-07T15:12:48.948Z",
   "files": [
     {
       "path": "index.html",
-      "sha256": "96f9d5851e24d9b0f531f47aa3091b8d1f9406038884591389b07f0bc6a7b369",
-      "size": 131279
+      "sha256": "c06d992ba390faf6a834b49f6039f8834e62b2929feb9e2418ea924cba7340d4",
+      "size": 137602
     },
     {
       "path": "styles.css",
-      "sha256": "5ed5762c059654575e7daa5802f78db2ee44d5a4caffae320fc038173a4e4c02",
-      "size": 134876
+      "sha256": "713750caa60ae157d52869cb14ad197c55898c4e78828077d4e683125ae2ef16",
+      "size": 140622
     },
     {
       "path": "app.js",
-      "sha256": "bf08fb627cf72550ce9ace3a4c585a930519b740751b531045cef200568f9a50",
-      "size": 393018
+      "sha256": "f7a8bee73b3764998d3b89aa8ae7d1b66cd9a0b651ff567c28d78591abc36ce7",
+      "size": 416989
     },
     {
       "path": "data.js",
@@ -74,7 +74,7 @@
     },
     {
       "path": "sw.js",
-      "sha256": "3cd8ac7ed487d93b780c99e190d2e92b16cd17d07cea03260ca90223d103ebcd",
+      "sha256": "94663c5c7beaff24de82ac294c4599a5090d4be1e1fffdd068c7e39f63fe9e7a",
       "size": 4372
     },
     {

@@ -6691,3 +6691,275 @@ body {
     padding: 13px 14px;
   }
 }
+
+/* ==========================================================================
+   手机顶栏口袋角标、页签左右滑动渐变提示、最近复制记录与「🎙 连麦随身提词板」
+   ========================================================================== */
+
+.mobile-icon-btn {
+  position: relative;
+}
+
+.mobile-icon-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--brand-burgundy);
+  color: #fffdfa;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  box-shadow: 0 0 0 1.5px var(--bg-surface);
+}
+
+.mobile-icon-badge[hidden] {
+  display: none;
+}
+
+.dual-clock-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 手机端可横向滚动页签的优雅双侧渐变提示（自动适配浅色/暗黑，且不阻挡点击） */
+.tablist.has-fade-right {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+}
+
+.tablist.has-fade-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 28px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 28px, #000 100%);
+}
+
+.tablist.has-fade-both {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 26px, #000 calc(100% - 26px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 26px, #000 calc(100% - 26px), transparent 100%);
+}
+
+/* 实战口袋：最近复制 5 条快捷回顾条 */
+.pocket-recent-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-page);
+  flex-shrink: 0;
+}
+
+.pocket-recent-strip[hidden] {
+  display: none;
+}
+
+.pocket-recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pocket-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pocket-recent-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  min-width: 0;
+}
+
+.pocket-recent-text {
+  margin: 0;
+  font-size: calc(12px * var(--ts));
+  color: var(--text-secondary);
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 🎙 连麦随身提词板（一屏驾驶舱弹窗） */
+dialog.modal-dialog.modal-xl {
+  width: min(920px, calc(100vw - 24px));
+  max-height: min(90dvh, 840px);
+}
+
+.call-hud-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.call-hud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--brand-burgundy) 28%, var(--border-color));
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--brand-burgundy) 7%, var(--bg-page)) 0%,
+    var(--bg-page) 68%
+  );
+  flex-shrink: 0;
+}
+
+.call-hud-timer-group,
+.call-hud-meta-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.call-hud-clock {
+  font-family: var(--font-serif);
+  font-size: calc(20px * var(--ts));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  min-width: 58px;
+}
+
+.call-hud-safewords {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.call-hud-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.call-hud-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.call-hud-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.call-hud-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.call-hud-panel-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: calc(14.5px * var(--ts));
+  color: var(--text-primary);
+}
+
+.call-hud-partner-box,
+.call-hud-lines-box,
+.call-hud-activity-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.call-hud-memo-row {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  font-size: calc(12.2px * var(--ts));
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.call-hud-memo-row strong {
+  color: var(--text-primary);
+}
+
+.call-hud-memo-row.is-warn {
+  border-left: 3px solid var(--brand-burgundy);
+}
+
+.call-hud-line-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.call-hud-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.call-hud-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 960px) {
+  .call-hud-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .call-hud-bar {
+    padding: 10px 11px;
+  }
+
+  .call-hud-panel {
+    padding: 11px 12px;
+  }
+}
