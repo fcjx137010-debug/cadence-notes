@@ -16,6 +16,7 @@
   const RESCUE_DATA = window.CADENCE_REPLY_RESCUE_DATA;
   const GAMES_DATA = window.CADENCE_GAMES_DATA;
   const CHECKINS_DATA = window.CADENCE_CHECKINS_DATA;
+  const ASSESSMENT_DATA = window.CADENCE_ASSESSMENT_DATA;
   const STORAGE_KEY = "cadence_personal_guide_v1";
   const THEME_STORAGE_KEY = "color-scheme";
   const TEXT_SCALE_STORAGE_KEY = "cadence_text_scale";
@@ -457,6 +458,7 @@
       customLines: [],
       recentCopies: [],
       tutorialDismissed: false,
+      assessmentDraft: { mode: "full", answers: {} },
       journals: [],
       assessments: []
     };
@@ -518,6 +520,12 @@
         customLines: Array.isArray(parsed.customLines) ? parsed.customLines : [],
         recentCopies: Array.isArray(parsed.recentCopies) ? parsed.recentCopies.slice(0, 5) : [],
         tutorialDismissed: Boolean(parsed.tutorialDismissed),
+        assessmentDraft: parsed.assessmentDraft && typeof parsed.assessmentDraft === "object"
+          ? {
+              mode: parsed.assessmentDraft.mode === "core" ? "core" : "full",
+              answers: parsed.assessmentDraft.answers && typeof parsed.assessmentDraft.answers === "object" ? parsed.assessmentDraft.answers : {}
+            }
+          : { mode: "full", answers: {} },
         habits: Array.isArray(active.habits) ? active.habits : base.habits,
         boundaries: Array.isArray(active.boundaries) ? active.boundaries : base.boundaries,
         transitionStage: active.transitionStage || (edition === "online" ? "oft-1" : "ft-1"),
@@ -1658,7 +1666,7 @@
   // SVG 图表：1. 五维雷达图  2. 复盘双曲线趋势图
   // --------------------------------------------------------------------------
 
-  function buildRadarSVG(scoresMap) {
+  function buildRadarSVG(scoresMap, prevScoresMap) {
     const ns = "http://www.w3.org/2000/svg";
     const size = 260;
     const cx = size / 2;
@@ -1716,6 +1724,22 @@
       text.textContent = dim.name;
       svg.appendChild(text);
     });
+
+    // 若存在历史基线，先叠加一层虚线对比多边形，直观呈现各维度涨跌
+    if (prevScoresMap) {
+      const prevPts = dims.map((dim, idx) => {
+        const val = Math.max(0.5, Math.min(5, Number(prevScoresMap[dim.id] || 0)));
+        return polar(idx, val / 5);
+      });
+      const prevPoly = document.createElementNS(ns, "polygon");
+      prevPoly.setAttribute("points", prevPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "));
+      prevPoly.setAttribute("fill", "var(--brand-gold)");
+      prevPoly.setAttribute("fill-opacity", "0.10");
+      prevPoly.setAttribute("stroke", "var(--brand-gold)");
+      prevPoly.setAttribute("stroke-width", "1.6");
+      prevPoly.setAttribute("stroke-dasharray", "4 3");
+      svg.appendChild(prevPoly);
+    }
 
     const hasScores = Boolean(scoresMap);
     const dataPts = dims.map((dim, idx) => {
@@ -3964,75 +3988,506 @@
     }
   }
 
-  function buildAssessmentFormOnce() {
+  function getAssessmentMode() {
+    return state.assessmentDraft && state.assessmentDraft.mode === "core" ? "core" : "full";
+  }
+
+  function getActiveAssessmentQuestions() {
+    if (!ASSESSMENT_DATA || !Array.isArray(ASSESSMENT_DATA.questions)) {
+      return DATA.assessmentQuestions.map((q) => ({ ...q, facet: q.dim, reverse: false, weight: 1, core: true }));
+    }
+    return getAssessmentMode() === "core"
+      ? ASSESSMENT_DATA.questions.filter((q) => q.core)
+      : ASSESSMENT_DATA.questions;
+  }
+
+  function getFacetMeta(facetId) {
+    if (!ASSESSMENT_DATA || !Array.isArray(ASSESSMENT_DATA.facets)) return null;
+    return ASSESSMENT_DATA.facets.find((f) => f.id === facetId) || null;
+  }
+
+  function executeAssessmentJump(jumpAction) {
+    if (jumpAction === "crossborder-rescue") {
+      switchView("crossborder", () => {
+        activateTab(document.getElementById("cbtab-rescue"), false);
+        renderReplyRescues();
+      });
+    } else if (jumpAction === "crossborder-games") {
+      switchView("crossborder", () => {
+        activateTab(document.getElementById("cbtab-games"), false);
+        renderGamesAndScripts();
+      });
+    } else if (jumpAction === "crossborder-voice") {
+      switchView("crossborder", () => {
+        activateTab(document.getElementById("cbtab-voice"), false);
+      });
+    } else if (jumpAction === "guide-mindset") {
+      guideDimFilter = "mindset";
+      document.querySelectorAll("#guide-filter-bar .chip").forEach((c) => c.classList.toggle("is-active", c.dataset.dim === "mindset"));
+      switchView("guide", () => {
+        activateTab(document.getElementById("gtab-lessons"), false);
+        renderGuide();
+      });
+    } else if (jumpAction === "boundaries-audit") {
+      switchView("boundaries", () => activateTab(document.getElementById("btab-audit"), false));
+    } else if (jumpAction === "boundaries-partner") {
+      switchView("boundaries", () => activateTab(document.getElementById("btab-partner"), false));
+    } else if (jumpAction === "toolkit-sim") {
+      activateTab(document.getElementById("tab-simulator"), false);
+    } else if (jumpAction === "journal") {
+      switchView("journal");
+    } else if (jumpAction === "sos") {
+      document.getElementById("open-sos-btn")?.click();
+    }
+  }
+
+  function buildAssessmentFormOnce(forceRebuild) {
     const container = document.getElementById("assessment-questions-list");
-    if (container.children.length > 0) return;
+    if (!container) return;
+    const mode = getAssessmentMode();
+    if (!forceRebuild && container.dataset.builtMode === mode && container.children.length > 0) {
+      updateQuizProgressText();
+      return;
+    }
 
-    const labels = ["1 几乎不", "2 偶尔", "3 一般", "4 经常", "5 非常稳"];
+    container.dataset.builtMode = mode;
+    container.innerHTML = "";
+    if (!state.assessmentDraft || typeof state.assessmentDraft !== "object") {
+      state.assessmentDraft = { mode, answers: {} };
+    }
 
-    DATA.assessmentQuestions.forEach((q, idx) => {
-      const scale = el("div", { className: "likert-scale", role: "radiogroup", "aria-label": q.text });
-      for (let score = 1; score <= 5; score++) {
+    const questions = getActiveAssessmentQuestions();
+    const scaleLabels = ASSESSMENT_DATA
+      ? ASSESSMENT_DATA.scaleLabels
+      : [1, 2, 3, 4, 5, 6, 7].map((v) => ({ val: v, short: `${v} 分`, desc: "" }));
+
+    document.getElementById("quiz-mode-full")?.classList.toggle("is-active", mode === "full");
+    document.getElementById("quiz-mode-core")?.classList.toggle("is-active", mode === "core");
+    const modeDesc = document.getElementById("quiz-mode-desc");
+    if (modeDesc) {
+      modeDesc.textContent = mode === "full"
+        ? "深度全测 40 题（每维 2 个子切面 × 4 题，含 15 道隐蔽反向行为回溯题与加权计分），自动结合本机复盘与红旗记录交叉校准。"
+        : "快速精测 20 题（精选核心高权重题，每维均含 1 道反向校验题与双子切面），适合每隔 2–4 周快速复测追踪趋势。";
+    }
+
+    const savedAnswers = state.assessmentDraft.answers || {};
+    const frag = document.createDocumentFragment();
+
+    questions.forEach((q, idx) => {
+      const facetMeta = getFacetMeta(q.facet);
+      const scale = el("div", { className: "likert-scale is-scale-7", role: "radiogroup", "aria-label": q.text });
+      scaleLabels.forEach((opt) => {
+        const isChecked = String(savedAnswers[q.id] || "") === String(opt.val);
         const input = el("input", {
           type: "radio",
+          className: "visually-hidden",
           name: q.id,
-          value: String(score),
-          required: "true"
+          value: String(opt.val)
         });
-        input.addEventListener("change", updateQuizProgressText);
+        if (isChecked) input.checked = true;
+        input.addEventListener("change", () => {
+          if (!state.assessmentDraft || typeof state.assessmentDraft !== "object") {
+            state.assessmentDraft = { mode: getAssessmentMode(), answers: {} };
+          }
+          state.assessmentDraft.answers[q.id] = Number(opt.val);
+          saveState();
+          const card = input.closest(".quiz-item");
+          if (card) card.classList.remove("is-unanswered-flash");
+          updateQuizProgressText();
+        });
+        const shortWord = opt.short.replace(/^\d+\s*/, "");
         scale.appendChild(
-          el("label", { className: "likert-option" }, [
+          el("label", { className: "likert-option is-scale-7", title: opt.desc }, [
             input,
-            el("span", { textContent: labels[score - 1] })
+            el("strong", { textContent: String(opt.val) }),
+            el("small", { textContent: shortWord })
           ])
         );
+      });
+
+      const badges = [
+        el("span", { className: "tag-neutral", textContent: facetMeta ? `${getDimLabel(q.dim)} · ${facetMeta.name}` : getDimLabel(q.dim) })
+      ];
+      if (q.reverse) {
+        badges.push(el("span", { className: "tag-gold", textContent: "行为回溯" }));
+      } else if (q.weight >= 1.35) {
+        badges.push(el("span", { className: "tag-sage", textContent: "高权重" }));
       }
 
-      container.appendChild(
-        el("div", { className: "quiz-item" }, [
+      frag.appendChild(
+        el("div", { className: `quiz-item${q.reverse ? " is-reverse-item" : ""}`, id: `quiz-item-${q.id}` }, [
           el("div", { className: "quiz-q-head" }, [
             el("span", { className: "quiz-q-text", textContent: `${idx + 1}. ${q.text}` }),
-            el("span", { className: "tag-neutral", textContent: getDimLabel(q.dim) })
+            el("div", { className: "quiz-q-badges" }, badges)
           ]),
           scale
         ])
       );
     });
+
+    container.appendChild(frag);
+    updateQuizProgressText();
   }
 
   function updateQuizProgressText() {
-    const answered = DATA.assessmentQuestions.filter((q) => {
+    const questions = getActiveAssessmentQuestions();
+    const total = questions.length;
+    const answered = questions.filter((q) => {
       return Boolean(document.querySelector(`#assessment-form input[name="${q.id}"]:checked`));
     }).length;
-    document.getElementById("quiz-progress-text").textContent = `已作答 ${answered} / ${DATA.assessmentQuestions.length} 题`;
+    const txt = document.getElementById("quiz-progress-text");
+    if (txt) txt.textContent = `已作答 ${answered} / ${total} 题（${Math.round((answered / Math.max(1, total)) * 100)}%）`;
+    const bar = document.getElementById("quiz-progress-bar");
+    if (bar) {
+      bar.max = total;
+      bar.value = answered;
+    }
+    const jumpBtn = document.getElementById("quiz-jump-unanswered-btn");
+    if (jumpBtn) jumpBtn.hidden = answered === 0 || answered === total;
+  }
+
+  // 心理测量级高精度自评计分 + 正反向信度检测 + 本机实战行为交叉校准
+  function evaluatePrecisionAssessment(questions, rawAnswers) {
+    const dimWeightedSum = {};
+    const dimWeightTotal = {};
+    const dimPosVals = {};
+    const dimRevAdjVals = {};
+    const facetWeightedSum = {};
+    const facetWeightTotal = {};
+
+    DATA.dimensions.forEach((d) => {
+      dimWeightedSum[d.id] = 0;
+      dimWeightTotal[d.id] = 0;
+      dimPosVals[d.id] = [];
+      dimRevAdjVals[d.id] = [];
+    });
+
+    const rawList = [];
+    const adjList = [];
+    let posCount = 0;
+    let posTopCount = 0;
+    let revRawSum = 0;
+    let revCount = 0;
+
+    questions.forEach((q) => {
+      const raw = Number(rawAnswers[q.id]);
+      const adj = q.reverse ? (8 - raw) : raw;
+      const w = Number(q.weight || 1);
+      rawList.push(raw);
+      adjList.push(adj);
+
+      if (q.reverse) {
+        revCount += 1;
+        revRawSum += raw;
+        dimRevAdjVals[q.dim].push(adj);
+      } else {
+        posCount += 1;
+        if (raw === 7) posTopCount += 1;
+        dimPosVals[q.dim].push(adj);
+      }
+
+      dimWeightedSum[q.dim] += adj * w;
+      dimWeightTotal[q.dim] += w;
+
+      if (q.facet) {
+        facetWeightedSum[q.facet] = (facetWeightedSum[q.facet] || 0) + adj * w;
+        facetWeightTotal[q.facet] = (facetWeightTotal[q.facet] || 0) + w;
+      }
+    });
+
+    const scores = {};
+    const scores100 = {};
+    const rawDim7 = {};
+    DATA.dimensions.forEach((d) => {
+      const avg7 = dimWeightTotal[d.id] ? (dimWeightedSum[d.id] / dimWeightTotal[d.id]) : 4;
+      rawDim7[d.id] = avg7;
+      scores100[d.id] = Number((((avg7 - 1) / 6) * 100).toFixed(1));
+      scores[d.id] = Number((1 + ((avg7 - 1) / 6) * 4).toFixed(2));
+    });
+
+    const facetScores = {};
+    if (ASSESSMENT_DATA && Array.isArray(ASSESSMENT_DATA.facets)) {
+      ASSESSMENT_DATA.facets.forEach((f) => {
+        if (facetWeightTotal[f.id]) {
+          const avg7 = facetWeightedSum[f.id] / facetWeightTotal[f.id];
+          facetScores[f.id] = Number((((avg7 - 1) / 6) * 100).toFixed(1));
+        }
+      });
+    }
+
+    const dimValues100 = DATA.dimensions.map((d) => scores100[d.id]);
+    const total100 = Number((dimValues100.reduce((a, b) => a + b, 0) / dimValues100.length).toFixed(1));
+    const totalAvg = Number((1 + (total100 / 100) * 4).toFixed(2));
+    const variance100 = dimValues100.reduce((acc, v) => acc + Math.pow(v - total100, 2), 0) / dimValues100.length;
+    const std100 = Math.sqrt(variance100);
+    const balanceIdx = Math.max(0, Math.min(100, Math.round(100 - std100 * 2.1)));
+
+    // 排序确定主原型与次原型（按未四舍五入精确加权均分，最大程度减少并列）
+    const rankedDims = [...DATA.dimensions].sort((a, b) => rawDim7[b.id] - rawDim7[a.id]);
+    const primaryArch = DATA.archetypes.find((a) => a.keyDim === rankedDims[0].id) || DATA.archetypes[0];
+    const secondaryArch = DATA.archetypes.find((a) => a.keyDim === rankedDims[1].id) || DATA.archetypes[1];
+
+    // 1. 信度与作答效度校验
+    const rawMean = rawList.reduce((a, b) => a + b, 0) / Math.max(1, rawList.length);
+    const rawSD = Math.sqrt(rawList.reduce((acc, v) => acc + Math.pow(v - rawMean, 2), 0) / Math.max(1, rawList.length));
+    const revRawAvg = revCount ? revRawSum / revCount : 1;
+
+    let validityScore = 100;
+    const validityNotes = [];
+
+    if (rawSD < 0.55) {
+      validityScore -= 32;
+      validityNotes.push("作答离散度偏低（多数题目点了相同分值），容易掩盖真实长短板，建议结合具体近期事件拉开区分度。");
+    }
+    if (posCount > 0 && (posTopCount / posCount) >= 0.85 && revRawAvg >= 2.8) {
+      validityScore -= 20;
+      validityNotes.push("正向题几乎全选最高分，但反向行为回溯题仍有明显发生频率，提示存在一定「理想化自评偏差」。");
+    } else if (adjList.filter((v) => v === 7).length / Math.max(1, adjList.length) >= 0.9) {
+      validityScore -= 16;
+      validityNotes.push("超过 90% 题目达到满格，建议回想最近一次情绪焦躁或沟通卡壳的场景，以更谦逊的尺度复测。");
+    }
+
+    DATA.dimensions.forEach((d) => {
+      if (dimPosVals[d.id].length && dimRevAdjVals[d.id].length) {
+        const pMean = dimPosVals[d.id].reduce((a, b) => a + b, 0) / dimPosVals[d.id].length;
+        const rMean = dimRevAdjVals[d.id].reduce((a, b) => a + b, 0) / dimRevAdjVals[d.id].length;
+        const gap = pMean - rMean;
+        if (gap >= 1.5) {
+          validityScore -= 9;
+          validityNotes.push(`【${d.name}】知行落差：正向认同 ${pMean.toFixed(1)}/7，但高压反向回溯仅 ${rMean.toFixed(1)}/7（懂道理，遇压力时仍易波动）。`);
+        } else if (gap <= -1.8) {
+          validityScore -= 6;
+          validityNotes.push(`【${d.name}】自我评估偏苛刻：反向行为表现稳健（${rMean.toFixed(1)}/7），但正向自评较保守（${pMean.toFixed(1)}/7）。`);
+        }
+      }
+    });
+
+    validityScore = Math.max(40, Math.min(100, Math.round(validityScore)));
+    const validityGrade = validityScore >= 82 ? "A" : validityScore >= 65 ? "B" : "C";
+    if (!validityNotes.length) {
+      validityNotes.push("正反向题目高度自洽，离散度健康，本次自评真实度与参考精度极高。");
+    }
+
+    // 2. 本机实战行为交叉校准（复盘日志稳态 / 绿红旗体检 / 段位考试）
+    const calibrationNotes = [];
+    const recentJournals = Array.isArray(state.journals) ? state.journals.slice(0, 10) : [];
+    if (recentJournals.length >= 2) {
+      const avgStab10 = recentJournals.reduce((a, j) => a + Number(j.stability || 7), 0) / recentJournals.length;
+      const journalMindset100 = Number((avgStab10 * 10).toFixed(1));
+      const diff = scores100.mindset - journalMindset100;
+      if (Math.abs(diff) <= 12) {
+        calibrationNotes.push(`复盘校准一致：近 ${recentJournals.length} 篇复盘稳态均分 ${avgStab10.toFixed(1)}/10（折合 ${journalMindset100} 分），与自评情绪稳态（${scores100.mindset}）高度吻合。`);
+      } else if (diff > 12) {
+        calibrationNotes.push(`复盘校准提醒：近 ${recentJournals.length} 篇复盘稳态均分 ${avgStab10.toFixed(1)}/10（折合 ${journalMindset100} 分），低于本次自评（${scores100.mindset}），实操稳态仍有提升空间。`);
+      } else {
+        calibrationNotes.push(`复盘校准亮点：你在真实复盘中的稳态均分达到 ${avgStab10.toFixed(1)}/10，实际表现比你自评的更稳健！`);
+      }
+    } else {
+      calibrationNotes.push("待激活复盘校准：在「复盘日志」记录 2 篇以上实战复盘后，下次自评将自动比对你的真实稳态曲线。");
+    }
+
+    const redFlags = Object.keys(state.healthAudit || {}).filter((k) => k.startsWith("rf-") && state.healthAudit[k]).length;
+    if (redFlags > 0) {
+      calibrationNotes.push(`红旗体检校准：你当前在反操控体检中勾选了 ${redFlags} 项红旗预警，建议重点复盘「伦理与边界」真实执行细节。`);
+    }
+
+    const highestTier = getHighestCertifiedTier();
+    if (highestTier) {
+      calibrationNotes.push(`考级认知印证：你已通过段位认证【${highestTier.name}】，可结合本次 10 子切面短板针对性查漏补缺。`);
+    }
+
+    return {
+      version: 2,
+      mode: getAssessmentMode(),
+      questionCount: questions.length,
+      scores,
+      scores100,
+      facetScores,
+      totalAvg,
+      total100,
+      balanceIdx,
+      archetypeId: primaryArch.id,
+      secondaryArchetypeId: secondaryArch.id,
+      validity: {
+        score: validityScore,
+        grade: validityGrade,
+        notes: validityNotes
+      },
+      calibration: calibrationNotes
+    };
   }
 
   function renderAssessmentResultAndHistory() {
     const banner = document.getElementById("assessment-result-banner");
     const latest = getLatestAssessment();
+    const prev = state.assessments.length > 1 ? state.assessments[1] : null;
 
     if (latest) {
       banner.hidden = false;
       banner.innerHTML = "";
       const arch = DATA.archetypes.find((a) => a.id === latest.archetypeId) || DATA.archetypes[0];
+      const secArch = latest.secondaryArchetypeId
+        ? DATA.archetypes.find((a) => a.id === latest.secondaryArchetypeId)
+        : null;
+      const isV2 = latest.version === 2 && latest.scores100;
+      const total100 = isV2 ? Number(latest.total100) : Number((((Number(latest.totalAvg) - 1) / 4) * 100).toFixed(1));
+      const prev100 = prev
+        ? (prev.version === 2 && prev.total100 !== undefined ? Number(prev.total100) : Number((((Number(prev.totalAvg) - 1) / 4) * 100).toFixed(1)))
+        : null;
+      const delta100 = prev100 !== null ? Number((total100 - prev100).toFixed(1)) : null;
+
       const weakest = [...DATA.dimensions].sort((a, b) => latest.scores[a.id] - latest.scores[b.id])[0];
 
+      // 1. 顶部 4 格高精度指标带
+      const gradeMap = { A: "高信度 A 级", B: "较可信 B 级", C: "建议复核 C 级" };
+      const valGrade = latest.validity ? (gradeMap[latest.validity.grade] || "已校验") : "经典版";
+      const valSub = latest.validity ? `一致性效度 ${latest.validity.score}%` : "升级 40 题开启效度校验";
+
+      const kpiStrip = el("div", { className: "assess-kpi-strip" }, [
+        el("div", { className: "assess-kpi-box" }, [
+          el("span", { className: "assess-kpi-label", textContent: "综合精确得分（百分制）" }),
+          el("strong", { className: "assess-kpi-val", textContent: `${total100.toFixed(1)}` }),
+          el("span", {
+            className: `assess-kpi-sub${delta100 > 0 ? " assess-delta-up" : delta100 < 0 ? " assess-delta-down" : ""}`,
+            textContent: delta100 === null ? "首次基准建档" : (delta100 >= 0 ? `较上次 ↑ +${delta100.toFixed(1)} 分` : `较上次 ↓ ${delta100.toFixed(1)} 分`)
+          })
+        ]),
+        el("div", { className: "assess-kpi-box" }, [
+          el("span", { className: "assess-kpi-label", textContent: "五分制加权均分" }),
+          el("strong", { className: "assess-kpi-val", textContent: `${Number(latest.totalAvg).toFixed(2)} / 5` }),
+          el("span", { className: "assess-kpi-sub", textContent: latest.mode === "full" ? "深度 40 题 · 7 级锚定" : (latest.mode === "core" ? "快测 20 题 · 7 级锚定" : "经典 20 题") })
+        ]),
+        el("div", { className: "assess-kpi-box" }, [
+          el("span", { className: "assess-kpi-label", textContent: "五维均衡度指数" }),
+          el("strong", { className: "assess-kpi-val", textContent: `${latest.balanceIdx !== undefined ? latest.balanceIdx : 85}%` }),
+          el("span", { className: "assess-kpi-sub", textContent: `短板维：${weakest.name}` })
+        ]),
+        el("div", { className: "assess-kpi-box" }, [
+          el("span", { className: "assess-kpi-label", textContent: "作答信度评级" }),
+          el("strong", { className: "assess-kpi-val", textContent: valGrade }),
+          el("span", { className: "assess-kpi-sub", textContent: valSub })
+        ])
+      ]);
+
+      // 2. 双层雷达图（本次实线 vs 上次虚线） + 主/次原型画像
       const leftRadar = el("div", { className: "radar-wrap" });
-      leftRadar.appendChild(buildRadarSVG(latest.scores));
+      leftRadar.appendChild(buildRadarSVG(latest.scores, prev ? prev.scores : null));
+      if (prev) {
+        leftRadar.appendChild(
+          el("div", { className: "radar-legend-row" }, [
+            el("span", { textContent: "━ 本次实测" }),
+            el("span", { style: "color:var(--brand-gold);", textContent: "┄ 上次基线" })
+          ])
+        );
+      }
 
       const rightInfo = el("div", null, [
-        el("span", { className: "tag-burgundy", textContent: `最新自评画像 · ${latest.date}` }),
-        el("h2", { className: "view-title", style: "font-size:22px;margin:8px 0 6px;", textContent: arch.name }),
-        el("p", { className: "card-sub", style: "margin:0 0 12px;", textContent: arch.tagline }),
-        el("p", { style: "margin:0 0 8px;font-size:14px;", textContent: `核心优势：${arch.strengths}` }),
-        el("p", { style: "margin:0 0 10px;font-size:14px;color:var(--brand-gold);", textContent: `自我提醒：${arch.watchout}` }),
+        el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;align-items:center;" }, [
+          el("span", { className: "tag-burgundy", textContent: `最新高精度画像 · ${latest.date}` }),
+          secArch && secArch.id !== arch.id
+            ? el("span", { className: "tag-gold", textContent: `次原型：${secArch.name.split(" · ")[0]}` })
+            : null
+        ]),
+        el("h2", { className: "view-title", style: "font-size:21px;margin:8px 0 6px;", textContent: arch.name }),
+        el("p", { className: "card-sub", style: "margin:0 0 10px;", textContent: arch.tagline }),
+        el("p", { style: "margin:0 0 8px;font-size:calc(13.2px * var(--ts));", textContent: `核心优势：${arch.strengths}` }),
+        el("p", { style: "margin:0 0 10px;font-size:calc(13.2px * var(--ts));color:var(--brand-gold);", textContent: `成长提醒：${arch.watchout}` }),
         el("p", {
-          style: "margin:0;font-size:13.5px;color:var(--text-secondary);",
-          textContent: `当前最值得优先修习的维度：【${weakest.name}】（${Number(latest.scores[weakest.id]).toFixed(1)} / 5.0）—— 建议前往「五维指南」重点研读该模块。`
+          style: "margin:0;font-size:calc(12.8px * var(--ts));color:var(--text-secondary);",
+          textContent: `五维明细：${DATA.dimensions.map((d) => {
+            const v100 = isV2 ? latest.scores100[d.id] : Number((((latest.scores[d.id] - 1) / 4) * 100).toFixed(1));
+            return `${d.name} ${v100.toFixed(1)}`;
+          }).join(" · ")}`
         })
       ]);
 
-      banner.appendChild(el("div", { className: "result-grid" }, [leftRadar, rightInfo]));
+      const stackNodes = [
+        kpiStrip,
+        el("div", { className: "result-grid" }, [leftRadar, rightInfo])
+      ];
+
+      // 3. 信度自洽校验 + 本机实战行为交叉校准
+      if (latest.validity || (latest.calibration && latest.calibration.length)) {
+        const vGrade = latest.validity ? latest.validity.grade : "A";
+        const boxCls = `assess-validity-box${vGrade === "C" ? " is-alert" : vGrade === "B" ? " is-warn" : ""}`;
+        const notes = [
+          ...(latest.validity ? latest.validity.notes : []),
+          ...(latest.calibration || [])
+        ];
+        stackNodes.push(
+          el("div", { className: boxCls }, [
+            el("strong", { style: "color:var(--text-primary);", textContent: "精准度校验 · 正反向一致性与本机实战行为交叉校准" }),
+            el("ul", { className: "assess-validity-list" }, notes.map((n) => el("li", { textContent: n })))
+          ])
+        );
+      }
+
+      // 4. 10 大二级子切面精细剖面 + Top 2 精准 14 天修习处方
+      if (latest.facetScores && ASSESSMENT_DATA && Array.isArray(ASSESSMENT_DATA.facets)) {
+        const facetRows = ASSESSMENT_DATA.facets
+          .filter((f) => latest.facetScores[f.id] !== undefined)
+          .map((f) => ({ meta: f, score: Number(latest.facetScores[f.id]) }));
+
+        if (facetRows.length) {
+          stackNodes.push(
+            el("div", null, [
+              el("h3", { className: "assess-section-title", textContent: "10 大二级子能力剖面（0–100.0 精度）" }),
+              el(
+                "div",
+                { className: "assess-facets-grid" },
+                facetRows.map(({ meta, score }) => {
+                  const lvlCls = score >= 80 ? "" : score >= 62 ? " is-mid" : " is-low";
+                  const badgeTxt = score >= 80 ? "核心优势" : score >= 62 ? "稳步进阶" : "优先补强";
+                  const badgeCls = score >= 80 ? "tag-sage" : score >= 62 ? "tag-gold" : "tag-burgundy";
+                  return el("div", { className: "assess-facet-card" }, [
+                    el("div", { className: "assess-facet-top" }, [
+                      el("span", { className: "assess-facet-name", textContent: `${getDimLabel(meta.dim)} · ${meta.name}` }),
+                      el("div", { style: "display:flex;align-items:center;gap:6px;" }, [
+                        el("span", { className: badgeCls, textContent: badgeTxt }),
+                        el("span", { className: "assess-facet-score", textContent: score.toFixed(1) })
+                      ])
+                    ]),
+                    el("div", { className: "assess-facet-bar-bg" }, [
+                      el("div", { className: `assess-facet-bar-fill${lvlCls}`, style: `width:${Math.max(4, Math.min(100, score))}%` })
+                    ]),
+                    el("span", { className: "card-sub", style: "margin:0;font-size:calc(11.5px * var(--ts));", textContent: meta.desc })
+                  ]);
+                })
+              )
+            ])
+          );
+
+          const bottomTwo = [...facetRows].sort((a, b) => a.score - b.score).slice(0, 2);
+          stackNodes.push(
+            el("div", null, [
+              el("h3", { className: "assess-section-title", textContent: "未来 14 天精准补强处方（锁定最薄弱 2 个子切面）" }),
+              el(
+                "div",
+                { className: "assess-rx-grid" },
+                bottomTwo.map(({ meta, score }, i) =>
+                  el("div", { className: "assess-rx-card" }, [
+                    el("div", { className: "assess-facet-top" }, [
+                      el("span", { className: "tag-burgundy", textContent: `优先修习 #${i + 1} · ${meta.name}` }),
+                      el("span", { className: "assess-facet-score", textContent: `${score.toFixed(1)} 分` })
+                    ]),
+                    el("p", { style: "margin:0;font-size:calc(12.5px * var(--ts));line-height:1.55;color:var(--text-secondary);", textContent: meta.actionTip }),
+                    el("div", { style: "margin-top:auto;padding-top:4px;" }, [
+                      el("button", {
+                        type: "button",
+                        className: "btn-outline btn-sm",
+                        textContent: meta.jumpLabel,
+                        onClick: () => executeAssessmentJump(meta.jumpAction)
+                      })
+                    ])
+                  ])
+                )
+              )
+            ])
+          );
+        }
+      }
+
+      banner.appendChild(el("div", { className: "assess-report-stack" }, stackNodes));
     } else {
       banner.hidden = true;
     }
@@ -4040,20 +4495,53 @@
     const histBox = document.getElementById("assessment-history-list");
     histBox.innerHTML = "";
     if (state.assessments.length === 0) {
-      histBox.appendChild(el("div", { className: "empty-state", textContent: "完成上方 20 题自评后，系统会自动留存你的成长基线。" }));
+      histBox.appendChild(el("div", { className: "empty-state", textContent: "完成上方高精度自评后，系统会自动留存你的成长基线并在下次复测时绘制双层对比雷达图。" }));
       return;
     }
 
-    state.assessments.forEach((rec) => {
+    state.assessments.forEach((rec, idx) => {
       const arch = DATA.archetypes.find((a) => a.id === rec.archetypeId);
-      const scoresSummary = DATA.dimensions.map((d) => `${d.name} ${Number(rec.scores[d.id]).toFixed(1)}`).join(" · ");
+      const isV2 = rec.version === 2 && rec.scores100;
+      const cur100 = isV2 ? Number(rec.total100) : Number((((Number(rec.totalAvg) - 1) / 4) * 100).toFixed(1));
+      const older = state.assessments[idx + 1];
+      const older100 = older
+        ? (older.version === 2 && older.total100 !== undefined ? Number(older.total100) : Number((((Number(older.totalAvg) - 1) / 4) * 100).toFixed(1)))
+        : null;
+      const diffTxt = older100 !== null
+        ? (cur100 >= older100 ? ` · ↑+${(cur100 - older100).toFixed(1)}` : ` · ↓${(cur100 - older100).toFixed(1)}`)
+        : "";
+      const scoresSummary = DATA.dimensions.map((d) => {
+        const val = isV2 ? `${Number(rec.scores100[d.id]).toFixed(1)}` : `${Number(rec.scores[d.id]).toFixed(1)}/5`;
+        return `${d.name} ${val}`;
+      }).join(" · ");
+      const modeTag = rec.mode === "full" ? "深度40题" : (rec.mode === "core" ? "快测20题" : "经典20题");
+      const valTag = rec.validity ? `信度${rec.validity.grade}级` : null;
+
       histBox.appendChild(
         el("div", { className: "history-row" }, [
-          el("div", null, [
-            el("strong", { textContent: `${rec.date} · ${arch ? arch.name : "综合画像"}` }),
+          el("div", { style: "min-width:0;" }, [
+            el("div", { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;" }, [
+              el("strong", { textContent: `${rec.date} · ${arch ? arch.name : "综合画像"}` }),
+              el("span", { className: "tag-neutral", textContent: modeTag }),
+              valTag ? el("span", { className: rec.validity.grade === "A" ? "tag-sage" : "tag-gold", textContent: valTag }) : null
+            ]),
             el("p", { className: "card-sub", style: "margin:3px 0 0;", textContent: scoresSummary })
           ]),
-          el("span", { className: "tag-gold", textContent: `均分 ${Number(rec.totalAvg).toFixed(2)} / 5` })
+          el("div", { style: "display:flex;align-items:center;gap:6px;flex-shrink:0;" }, [
+            el("span", { className: "tag-gold", textContent: `${cur100.toFixed(1)} 分${diffTxt}` }),
+            el("button", {
+              type: "button",
+              className: "btn-ghost btn-sm",
+              textContent: "删除",
+              onClick: () => {
+                state.assessments = state.assessments.filter((x) => x.id !== rec.id);
+                saveState();
+                renderAssessmentResultAndHistory();
+                renderOverview();
+                showToast("已删除该条自评记录");
+              }
+            })
+          ])
         ])
       );
     });
@@ -8610,55 +9098,72 @@
       showToast(editId ? "复盘日志已更新" : "复盘日志已保存");
     });
 
-    // 五维自评提交
+    // 五维十切面高精度自评：模式切换、定位未答、提交计分与草稿清空
+    document.getElementById("quiz-mode-full")?.addEventListener("click", () => {
+      if (!state.assessmentDraft) state.assessmentDraft = { mode: "full", answers: {} };
+      state.assessmentDraft.mode = "full";
+      saveState();
+      buildAssessmentFormOnce(true);
+      showToast("已切换至「深度全测 40 题（高精度 · 15 反向校验）」");
+    });
+    document.getElementById("quiz-mode-core")?.addEventListener("click", () => {
+      if (!state.assessmentDraft) state.assessmentDraft = { mode: "core", answers: {} };
+      state.assessmentDraft.mode = "core";
+      saveState();
+      buildAssessmentFormOnce(true);
+      showToast("已切换至「快速精测 20 题（5 反向校验）」");
+    });
+    document.getElementById("quiz-jump-unanswered-btn")?.addEventListener("click", () => {
+      const questions = getActiveAssessmentQuestions();
+      const firstMiss = questions.find((q) => !document.querySelector(`#assessment-form input[name="${q.id}"]:checked`));
+      if (firstMiss) {
+        const elItem = document.getElementById(`quiz-item-${firstMiss.id}`);
+        if (elItem) {
+          elItem.classList.add("is-unanswered-flash");
+          elItem.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }
+    });
+
     document.getElementById("assessment-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      const sums = { mindset: 0, ethics: 0, communication: 0, leadership: 0, aftercare: 0 };
-      const counts = { mindset: 0, ethics: 0, communication: 0, leadership: 0, aftercare: 0 };
+      const questions = getActiveAssessmentQuestions();
+      const rawAnswers = {};
 
-      for (const q of DATA.assessmentQuestions) {
+      for (const q of questions) {
         const checked = document.querySelector(`#assessment-form input[name="${q.id}"]:checked`);
         if (!checked) {
-          showToast("请先完成全部 20 道自评题目");
+          const elItem = document.getElementById(`quiz-item-${q.id}`);
+          if (elItem) {
+            elItem.classList.add("is-unanswered-flash");
+            elItem.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+          showToast(`还有未作答题目（请先完成全部 ${questions.length} 道自评题）`);
           return;
         }
-        sums[q.dim] += Number(checked.value);
-        counts[q.dim] += 1;
+        rawAnswers[q.id] = Number(checked.value);
       }
 
-      const scores = {};
-      let bestDim = "mindset";
-      let bestScore = -1;
-      let totalSum = 0;
-
-      DATA.dimensions.forEach((d) => {
-        const avg = sums[d.id] / counts[d.id];
-        scores[d.id] = Number(avg.toFixed(2));
-        totalSum += avg;
-        if (avg > bestScore) {
-          bestScore = avg;
-          bestDim = d.id;
-        }
-      });
-
-      const arch = DATA.archetypes.find((a) => a.keyDim === bestDim) || DATA.archetypes[0];
+      const result = evaluatePrecisionAssessment(questions, rawAnswers);
       state.assessments.unshift({
         id: uid("a"),
         date: getLocalDateStr(),
-        scores,
-        totalAvg: Number((totalSum / DATA.dimensions.length).toFixed(2)),
-        archetypeId: arch.id
+        ...result
       });
+      state.assessmentDraft = { mode: getAssessmentMode(), answers: {} };
       saveState();
+      buildAssessmentFormOnce(true);
       renderAssessmentResultAndHistory();
       renderOverview();
       document.getElementById("assessment-result-banner").scrollIntoView({ behavior: "smooth", block: "start" });
-      showToast("五维主导力自评画像已生成并归档");
+      showToast(`高精度诊断报告已生成（${result.total100.toFixed(1)} 分 · 信度 ${result.validity.grade} 级）`);
     });
 
     document.getElementById("reset-quiz-btn").addEventListener("click", () => {
-      document.getElementById("assessment-form").reset();
-      updateQuizProgressText();
+      state.assessmentDraft = { mode: getAssessmentMode(), answers: {} };
+      saveState();
+      buildAssessmentFormOnce(true);
+      showToast("已清空当前作答草稿");
     });
 
     document.getElementById("toggle-all-playbooks-btn").addEventListener("click", (e) => {

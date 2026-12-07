@@ -1017,7 +1017,7 @@
               情景对话演练场 (6副本)
             </button>
             <button type="button" role="tab" id="tab-assessment" class="tab-btn" aria-selected="false" tabindex="-1">
-              五维主导力自评 (20题)
+              五维高精度自评 (40题)
             </button>
             <button type="button" role="tab" id="tab-playbook" class="tab-btn" aria-selected="false" tabindex="-1">
               高情商话术锦囊 (6场景)
@@ -1046,16 +1046,43 @@
               <section class="card" aria-labelledby="quiz-form-title">
                 <div class="card-head">
                   <div>
-                    <h2 id="quiz-form-title" class="card-title">真实作答 · 定期复测追踪成长曲线</h2>
-                    <p class="card-sub">1 = 几乎不符合，3 = 视情况而定，5 = 非常稳定地做到。全部仅用于个人自我觉察。</p>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                      <h2 id="quiz-form-title" class="card-title">五维十切面高精度自评（7 级行为锚定 · 含反向校准）</h2>
+                      <span id="quiz-draft-badge" class="tag-sage">草稿自动暂存</span>
+                    </div>
+                    <p id="quiz-mode-desc" class="card-sub">深度全测 40 题含 15 道隐蔽反向行为回溯题与加权计分，结合你本机的复盘与红旗记录做交叉校准，大幅降低自评虚高。</p>
                   </div>
-                  <button type="button" id="reset-quiz-btn" class="btn-ghost btn-sm">清空重填</button>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <div class="status-segmented" role="group" aria-label="选择自评精度模式">
+                      <button type="button" id="quiz-mode-full" class="seg-btn is-active" data-val="yes">深度 40 题（高精度）</button>
+                      <button type="button" id="quiz-mode-core" class="seg-btn" data-val="maybe">快测 20 题</button>
+                    </div>
+                    <button type="button" id="reset-quiz-btn" class="btn-ghost btn-sm">清空重填</button>
+                  </div>
                 </div>
+
+                <!-- 7 级行为频次锚定标尺说明 -->
+                <div class="quiz-anchor-bar" aria-label="7 级行为频次锚定说明">
+                  <span><strong>1</strong> 从未 (0–5%)</span>
+                  <span><strong>2</strong> 极少 (~15%)</span>
+                  <span><strong>3</strong> 偏少 (~30%)</span>
+                  <span><strong>4</strong> 对半 (~50%)</span>
+                  <span><strong>5</strong> 较常 (~70%)</span>
+                  <span><strong>6</strong> 稳定 (~85%)</span>
+                  <span><strong>7</strong> 极稳 (≥95%)</span>
+                </div>
+
                 <form id="assessment-form">
                   <div id="assessment-questions-list" class="quiz-list"></div>
                   <div class="form-actions sticky-submit">
-                    <span id="quiz-progress-text" class="quiz-progress-text">已作答 0 / 20 题</span>
-                    <button type="submit" class="btn-primary">生成五维画像报告</button>
+                    <div class="quiz-sticky-progress">
+                      <span id="quiz-progress-text" class="quiz-progress-text">已作答 0 / 40 题</span>
+                      <progress id="quiz-progress-bar" class="brand-progress" max="40" value="0">0%</progress>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                      <button type="button" id="quiz-jump-unanswered-btn" class="btn-outline btn-sm" hidden>定位未答题</button>
+                      <button type="submit" class="btn-primary">生成高精度诊断报告</button>
+                    </div>
                   </div>
                 </form>
               </section>
@@ -1737,7 +1764,7 @@
         <button type="button" class="mobile-tile-btn" data-mobile-view="toolkit">
           <span class="mobile-tile-icon" aria-hidden="true">⌖</span>
           <strong>演练与自评</strong>
-          <small>6 副本 · 20 题五维自评</small>
+          <small>6 副本 · 40 题高精度自评</small>
         </button>
         <button type="button" class="mobile-tile-btn" data-mobile-view="exam">
           <span class="mobile-tile-icon" aria-hidden="true">♛</span>
@@ -2300,6 +2327,7 @@
   <script src="reply-rescue-data.js"></script>
   <script src="playbooks-games-data.js"></script>
   <script src="daily-checkins-data.js"></script>
+  <script src="assessment-data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
